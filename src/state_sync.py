@@ -7,6 +7,7 @@ GitHub Actions 무상태(Stateless) 실행 환경에서 트레일링 스탑 고�
 import base64
 import json
 import os
+import time
 import requests
 
 GITHUB_REPO = "asafire777-git/stock-radar"
@@ -33,6 +34,7 @@ def _headers(tok: str) -> dict:
     return {
         "Authorization": f"Bearer {tok}",
         "Accept": "application/vnd.github+json",
+        "Cache-Control": "no-cache",
         "X-GitHub-Api-Version": "2022-11-28",
     }
 
@@ -42,7 +44,7 @@ def load_cloud_json(repo_path: str):
     tok = _get_sync_token()
     if not tok:
         return None
-    url = f"https://api.github.com/repos/{GITHUB_REPO}/contents/{repo_path}"
+    url = f"https://api.github.com/repos/{GITHUB_REPO}/contents/{repo_path}?t={int(time.time() * 1000)}"
     try:
         r = requests.get(url, headers=_headers(tok), timeout=6)
         if r.status_code != 200:
@@ -57,21 +59,35 @@ def load_cloud_json(repo_path: str):
 
 
 def save_cloud_json(repo_path: str, payload_obj, commit_msg: str = "chore(state): persist autotrader state [skip ci]") -> bool:
-    """JSON 상태를 GitHub 저장소에 영구 커밋 ([skip ci]로 불필요한 액션 재실행 방지)"""
+    """
+    JSON 상태를 GitHub 저장소에 영구 커밋 ([skip ci]로 불필요한 액션 재실행 방지).
+    단시간 연속 주문(409/422 SHA 충돌) 시 최신 SHA를 재조회해 최대 3회 자동 재시도합니다.
+    """
     tok = _get_sync_token()
     if not tok:
         return False
-    url = f"https://api.github.com/repos/{GITHUB_REPO}/contents/{repo_path}"
-    try:
-        sha = None
-        r_get = requests.get(url, headers=_headers(tok), timeout=6)
-        if r_get.status_code == 200:
-            sha = r_get.json().get("sha")
-        b64 = base64.b64encode(json.dumps(payload_obj, ensure_ascii=False, indent=2).encode("utf-8")).decode("ascii")
-        body = {"message": commit_msg, "content": b64}
-        if sha:
-            body["sha"] = sha
-        r_put = requests.put(url, headers=_headers(tok), json=body, timeout=8)
-        return r_put.status_code in (200, 201)
-    except Exception:
-        return False
+    base_url = f"https://api.github.com/repos/{GITHUB_REPO}/contents/{repo_path}"
+    b64 = base64.b64encode(json.dumps(payload_obj, ensure_ascii=False, indent=2).encode("utf-8")).decode("ascii")
+
+    for attempt in range(3):
+        try:
+            sha = None
+            r_get = requests.get(f"{base_url}?t={int(time.time() * 1000)}", headers=_headers(tok), timeout=6)
+            if r_get.status_code == 200:
+                sha = r_get.json().get("sha")
+            body = {"message": commit_msg, "content": b64}
+            if sha:
+                body["sha"] = sha
+            r_put = requests.put(base_url, headers=_headers(tok), json=body, timeout=8)
+            if r_put.status_code in (200, 201):
+                return True
+            if r_put.status_code in (409, 422) and attempt < 2:
+                time.sleep(0.6 * (attempt + 1))
+                continue
+            return False
+        except Exception:
+            if attempt < 2:
+                time.sleep(0.6 * (attempt + 1))
+                continue
+            return False
+    return False

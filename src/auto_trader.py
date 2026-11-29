@@ -166,37 +166,49 @@ def load_trade_logs(limit: int = 50) -> list:
 
 
 def append_trade_log(entry: dict):
-    """자동매매 체결 장부 기록 + GitHub 클라우드 영구 동기화 ([skip ci])"""
+    """자동매매 체결 장부 기록 + 로컬/클라우드 합집합 병합 + GitHub 영구 동기화 ([skip ci])"""
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
-        logs = []
-        # 클라우드 영구 장부를 먼저 불러와 임시 러너/재배포 시 과거 기록 덮어쓰기 방지
+        cloud_logs = []
         try:
             from src.state_sync import load_cloud_json
             cd = load_cloud_json("data/autotrader_logs.json")
             if isinstance(cd, list):
-                logs = cd
+                cloud_logs = cd
         except Exception:
             pass
 
+        local_logs = []
         if os.path.exists(LOG_FILE):
             try:
                 with open(LOG_FILE, "r", encoding="utf-8") as f:
                     d = json.load(f)
-                if isinstance(d, list) and len(d) > len(logs):
-                    logs = d
+                if isinstance(d, list):
+                    local_logs = d
             except Exception:
-                pass
+                local_logs = []
+
+        # 클라우드 + 로컬 합집합 병합 (서로 다른 환경에서 기록된 체결 누락 원천 방지)
+        logs = []
+        seen = set()
+        for item in (cloud_logs + local_logs):
+            if not isinstance(item, dict):
+                continue
+            k = (item.get("timestamp", ""), item.get("code", ""), item.get("action", ""), item.get("order_no", ""))
+            if k not in seen:
+                seen.add(k)
+                logs.append(item)
 
         entry = dict(entry)
         entry["timestamp"] = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
         logs.append(entry)
+        logs.sort(key=lambda x: str(x.get("timestamp", "")))
         if len(logs) > 1000:
             logs = logs[-1000:]
         with open(LOG_FILE, "w", encoding="utf-8") as f:
             json.dump(logs, f, ensure_ascii=False, indent=2)
 
-        # GitHub 영구 장부 커밋 (토큰 미설정 시 조용히 스킵)
+        # GitHub 영구 장부 커밋 (409 충돌 시 자동 재시도 내장, 토큰 미설정 시 조용히 스킵)
         try:
             from src.state_sync import save_cloud_json
             save_cloud_json(
@@ -211,8 +223,8 @@ def append_trade_log(entry: dict):
 
 
 def load_equity_ledger() -> list:
-    """일별 실전 모의투자 계좌 평가액·수익률·MDD 영구 장부 로드"""
-    cloud_data = None
+    """일별 실전 모의투자 계좌 평가액·수익률·MDD 영구 장부 로드 (클라우드+로컬 합집합 병합)"""
+    cloud_data = []
     try:
         from src.state_sync import load_cloud_json
         cd = load_cloud_json("data/autotrader_equity_ledger.json")
@@ -220,17 +232,27 @@ def load_equity_ledger() -> list:
             cloud_data = cd
     except Exception:
         pass
-    if cloud_data is not None:
-        return cloud_data
+    local_data = []
     try:
         if os.path.exists(EQUITY_LEDGER_FILE):
             with open(EQUITY_LEDGER_FILE, "r", encoding="utf-8") as f:
                 d = json.load(f)
             if isinstance(d, list):
-                return d
+                local_data = d
     except Exception:
         pass
-    return []
+
+    by_key = {}
+    for item in (local_data + cloud_data):
+        if not isinstance(item, dict) or not item.get("date"):
+            continue
+        k = (item.get("date", ""), item.get("market", "KR"))
+        prev = by_key.get(k)
+        if not prev or str(item.get("updated_at", "")) >= str(prev.get("updated_at", "")):
+            by_key[k] = item
+    merged = list(by_key.values())
+    merged.sort(key=lambda x: (str(x.get("date", "")), str(x.get("market", ""))))
+    return merged
 
 
 def record_daily_equity_snapshot(market: str = "KR", broker: KISVirtualBroker | None = None) -> dict | None:
