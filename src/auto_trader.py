@@ -130,6 +130,14 @@ def save_autotrader_config(cfg: dict) -> bool:
 
 
 def load_trade_logs(limit: int = 50) -> list:
+    """실전 모의투자 영구 체결 장부 로드 (클라우드 영구 동기화 우선, 로컬 폴백)"""
+    try:
+        from src.state_sync import load_cloud_json
+        cloud = load_cloud_json("data/autotrader_logs.json")
+        if isinstance(cloud, list) and cloud:
+            return list(reversed(cloud[-limit:]))
+    except Exception:
+        pass
     try:
         if os.path.exists(LOG_FILE):
             with open(LOG_FILE, "r", encoding="utf-8") as f:
@@ -142,10 +150,19 @@ def load_trade_logs(limit: int = 50) -> list:
 
 
 def append_trade_log(entry: dict):
+    """체결·익절·손절 내역을 로컬 + GitHub 클라우드 영구 장부(data/autotrader_logs.json)에 동시 기록"""
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
         logs = []
-        if os.path.exists(LOG_FILE):
+        # 클라우드 영구 장부가 있으면 먼저 병합해 유실 방지
+        try:
+            from src.state_sync import load_cloud_json
+            cloud = load_cloud_json("data/autotrader_logs.json")
+            if isinstance(cloud, list):
+                logs = cloud
+        except Exception:
+            pass
+        if not logs and os.path.exists(LOG_FILE):
             try:
                 with open(LOG_FILE, "r", encoding="utf-8") as f:
                     d = json.load(f)
@@ -155,10 +172,20 @@ def append_trade_log(entry: dict):
                 logs = []
         entry["timestamp"] = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
         logs.append(entry)
-        if len(logs) > 500:
-            logs = logs[-500:]
+        if len(logs) > 1000:
+            logs = logs[-1000:]
         with open(LOG_FILE, "w", encoding="utf-8") as f:
             json.dump(logs, f, ensure_ascii=False, indent=2)
+        # GitHub Actions 및 Streamlit Cloud에서 영구 커밋 보존 ([skip ci])
+        try:
+            from src.state_sync import save_cloud_json
+            save_cloud_json(
+                "data/autotrader_logs.json",
+                logs,
+                "chore(ledger): persist VTS trade ledger [skip ci]",
+            )
+        except Exception:
+            pass
     except Exception:
         pass
 
