@@ -1188,6 +1188,32 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
     else:
         st.info("아직 실행된 자동매매 / 시뮬레이션 로그가 없습니다. 위 [🔍 지금 시그널 스캔] 버튼으로 바로 테스트해 보세요!")
 
+    # 6-2. 실전 모의투자 일별 누적 성과 장부 (영구 Audit Ledger)
+    with st.expander("📒 실전 모의투자 누적 성과 장부 (GitHub 영구 Audit Ledger)", expanded=False):
+        from src.auto_trader import load_equity_ledger
+        eq_ledger = load_equity_ledger()
+        mkt_key = "US" if is_us_mode else "KR"
+        mkt_rows = [r for r in eq_ledger if r.get("market") == mkt_key]
+        if mkt_rows:
+            latest = mkt_rows[-1]
+            worst_mdd = min(float(r.get("mdd_pct", 0.0)) for r in mkt_rows)
+            lc1, lc2, lc3, lc4 = st.columns(4)
+            lc1.metric("기록 거래일", f"{len(mkt_rows)}일")
+            lc2.metric("최근 총평가액", f"{int(latest.get('total_eval_krw', 0)):,}원")
+            lc3.metric("최근 평가수익률", f"{float(latest.get('eval_profit_rate', 0.0)):+.2f}%")
+            lc4.metric("누적 최대낙폭(MDD)", f"{worst_mdd:+.2f}%")
+            df_eq = pd.DataFrame(list(reversed(mkt_rows)))
+            st.dataframe(df_eq, use_container_width=True, hide_index=True, height=200)
+            st.download_button(
+                "📥 누적 성과 장부 CSV 다운로드",
+                data=df_eq.to_csv(index=False, encoding="utf-8-sig"),
+                file_name=f"nstock_equity_ledger_{mkt_key}.csv",
+                mime="text/csv",
+                key=f"dl_eq_ledger_{mkt_key}",
+            )
+        else:
+            st.info("내일(평일) 첫 정규장 자동매매 사이클부터 일별 총평가액·수익률·MDD가 GitHub에 영구 자동 누적됩니다.")
+
     # 7. 과거 1년 전략 백테스트 (수수료·슬리피지·MDD·샤프지수 객관적 검증)
     st.markdown("---")
     with st.expander("📊 과거 1년 전략 백테스트 검증 (수수료·MDD·샤프지수 실측)", expanded=False):

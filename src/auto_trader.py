@@ -16,6 +16,7 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 CONFIG_FILE = os.path.join(DATA_DIR, "autotrader_config.json")
 LOG_FILE = os.path.join(DATA_DIR, "autotrader_logs.json")
 HWM_FILE = os.path.join(DATA_DIR, "autotrader_hwm.json")
+EQUITY_LEDGER_FILE = os.path.join(DATA_DIR, "autotrader_equity_ledger.json")
 
 DEFAULT_AUTOTRADER_CONFIG = {
     "kill_switch": False,              # True면 모든 신규 매수 즉시 차단
@@ -130,64 +131,192 @@ def save_autotrader_config(cfg: dict) -> bool:
 
 
 def load_trade_logs(limit: int = 50) -> list:
-    """실전 모의투자 영구 체결 장부 로드 (클라우드 영구 동기화 우선, 로컬 폴백)"""
-    try:
-        from src.state_sync import load_cloud_json
-        cloud = load_cloud_json("data/autotrader_logs.json")
-        if isinstance(cloud, list) and cloud:
-            return list(reversed(cloud[-limit:]))
-    except Exception:
-        pass
+    """자동매매 체결 장부 로드 (로컬 + GitHub 클라우드 영구 장부 자동 병합)"""
+    local_data = []
     try:
         if os.path.exists(LOG_FILE):
             with open(LOG_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, list):
-                return list(reversed(data[-limit:]))
+                d = json.load(f)
+            if isinstance(d, list):
+                local_data = d
     except Exception:
         pass
-    return []
+
+    cloud_data = []
+    try:
+        from src.state_sync import load_cloud_json
+        cd = load_cloud_json("data/autotrader_logs.json")
+        if isinstance(cd, list):
+            cloud_data = cd
+    except Exception:
+        pass
+
+    # 클라우드 장부가 더 최신/많으면 우선 사용 (중복 timestamp+code+action 제거 병합)
+    merged = []
+    seen = set()
+    for item in (cloud_data + local_data):
+        if not isinstance(item, dict):
+            continue
+        k = (item.get("timestamp", ""), item.get("code", ""), item.get("action", ""), item.get("order_no", ""))
+        if k not in seen:
+            seen.add(k)
+            merged.append(item)
+    merged.sort(key=lambda x: str(x.get("timestamp", "")))
+    return list(reversed(merged[-limit:]))
 
 
 def append_trade_log(entry: dict):
-    """체결·익절·손절 내역을 로컬 + GitHub 클라우드 영구 장부(data/autotrader_logs.json)에 동시 기록"""
+    """자동매매 체결 장부 기록 + GitHub 클라우드 영구 동기화 ([skip ci])"""
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
         logs = []
-        # 클라우드 영구 장부가 있으면 먼저 병합해 유실 방지
+        # 클라우드 영구 장부를 먼저 불러와 임시 러너/재배포 시 과거 기록 덮어쓰기 방지
         try:
             from src.state_sync import load_cloud_json
-            cloud = load_cloud_json("data/autotrader_logs.json")
-            if isinstance(cloud, list):
-                logs = cloud
+            cd = load_cloud_json("data/autotrader_logs.json")
+            if isinstance(cd, list):
+                logs = cd
         except Exception:
             pass
-        if not logs and os.path.exists(LOG_FILE):
+
+        if os.path.exists(LOG_FILE):
             try:
                 with open(LOG_FILE, "r", encoding="utf-8") as f:
                     d = json.load(f)
-                if isinstance(d, list):
+                if isinstance(d, list) and len(d) > len(logs):
                     logs = d
             except Exception:
-                logs = []
+                pass
+
+        entry = dict(entry)
         entry["timestamp"] = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
         logs.append(entry)
         if len(logs) > 1000:
             logs = logs[-1000:]
         with open(LOG_FILE, "w", encoding="utf-8") as f:
             json.dump(logs, f, ensure_ascii=False, indent=2)
-        # GitHub Actions 및 Streamlit Cloud에서 영구 커밋 보존 ([skip ci])
+
+        # GitHub 영구 장부 커밋 (토큰 미설정 시 조용히 스킵)
         try:
             from src.state_sync import save_cloud_json
             save_cloud_json(
                 "data/autotrader_logs.json",
                 logs,
-                "chore(ledger): persist VTS trade ledger [skip ci]",
+                f"chore(ledger): log {entry.get('action','TRADE')} {entry.get('code','')} [skip ci]",
             )
         except Exception:
             pass
     except Exception:
         pass
+
+
+def load_equity_ledger() -> list:
+    """일별 실전 모의투자 계좌 평가액·수익률·MDD 영구 장부 로드"""
+    cloud_data = None
+    try:
+        from src.state_sync import load_cloud_json
+        cd = load_cloud_json("data/autotrader_equity_ledger.json")
+        if isinstance(cd, list):
+            cloud_data = cd
+    except Exception:
+        pass
+    if cloud_data is not None:
+        return cloud_data
+    try:
+        if os.path.exists(EQUITY_LEDGER_FILE):
+            with open(EQUITY_LEDGER_FILE, "r", encoding="utf-8") as f:
+                d = json.load(f)
+            if isinstance(d, list):
+                return d
+    except Exception:
+        pass
+    return []
+
+
+def record_daily_equity_snapshot(market: str = "KR", broker: KISVirtualBroker | None = None) -> dict | None:
+    """
+    일별 모의투자 계좌 스냅샷 기록 (날짜+시장 단위 1일 1행 자동 갱신 + 누적 최고점/MDD 계산 + GitHub 영구 저장)
+    """
+    try:
+        if not is_kis_vts_configured():
+            return None
+        b = broker or KISVirtualBroker()
+        mkt = str(market or "KR").upper()
+        today_str = datetime.now(KST).strftime("%Y-%m-%d")
+
+        kr_bal = b.get_account_balance()
+        if not kr_bal.get("ok") or kr_bal.get("stale_notice"):
+            return None
+        kr_sum = kr_bal.get("summary") or {}
+        cash_krw = int(kr_sum.get("cash_available", 0))
+
+        if mkt == "US":
+            us_bal = b.get_us_account_balance("NASD")
+            if not us_bal.get("ok") or us_bal.get("stale_notice"):
+                return None
+            us_sum = us_bal.get("summary") or {}
+            stock_eval_krw = int(us_sum.get("total_eval_krw", 0) or (float(us_sum.get("total_eval_usd", 0)) * 1400))
+            total_eval_krw = cash_krw + stock_eval_krw
+            eval_profit_krw = int(us_sum.get("eval_profit_krw", 0) or (float(us_sum.get("eval_profit_usd", 0)) * 1400))
+            eval_profit_rate = round(float(us_sum.get("eval_profit_rate", 0.0)), 2)
+            holdings_cnt = len(us_bal.get("holdings") or [])
+        else:
+            total_eval_krw = int(kr_sum.get("total_eval", 0))
+            stock_eval_krw = int(kr_sum.get("stock_eval", 0))
+            eval_profit_krw = int(kr_sum.get("eval_profit", 0))
+            eval_profit_rate = round(float(kr_sum.get("eval_profit_rate", 0.0)), 2)
+            holdings_cnt = len(kr_bal.get("holdings") or [])
+
+        if total_eval_krw <= 0:
+            return None
+
+        ledger = load_equity_ledger()
+        # 기존 동일 시장 기록의 최고 자산(Peak Equity) 계산
+        prev_peaks = [int(x.get("peak_equity_krw", x.get("total_eval_krw", 0))) for x in ledger if x.get("market") == mkt]
+        peak_eq = max(prev_peaks + [total_eval_krw])
+        mdd_pct = round(((total_eval_krw - peak_eq) / peak_eq) * 100.0, 2) if peak_eq > 0 else 0.0
+
+        row = {
+            "date": today_str,
+            "market": mkt,
+            "total_eval_krw": total_eval_krw,
+            "cash_krw": cash_krw,
+            "stock_eval_krw": stock_eval_krw,
+            "eval_profit_krw": eval_profit_krw,
+            "eval_profit_rate": eval_profit_rate,
+            "holdings_count": holdings_cnt,
+            "peak_equity_krw": peak_eq,
+            "mdd_pct": mdd_pct,
+            "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
+        }
+
+        # 같은 날짜+시장 행이 있으면 덮어쓰기(장 마감 최종값 유지), 없으면 추가
+        replaced = False
+        for i, item in enumerate(ledger):
+            if item.get("date") == today_str and item.get("market") == mkt:
+                ledger[i] = row
+                replaced = True
+                break
+        if not replaced:
+            ledger.append(row)
+        ledger = ledger[-730:]  # 최대 2년 일별 장부 보관
+
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(EQUITY_LEDGER_FILE, "w", encoding="utf-8") as f:
+            json.dump(ledger, f, ensure_ascii=False, indent=2)
+
+        try:
+            from src.state_sync import save_cloud_json
+            save_cloud_json(
+                "data/autotrader_equity_ledger.json",
+                ledger,
+                f"chore(ledger): update {today_str} {mkt} equity snapshot [skip ci]",
+            )
+        except Exception:
+            pass
+        return row
+    except Exception:
+        return None
 
 
 def _grade_ok(grade: str, min_grade: str) -> bool:

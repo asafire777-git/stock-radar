@@ -25,6 +25,7 @@ if BASE_DIR not in sys.path:
 
 from src.auto_trader import (
     load_autotrader_config,
+    record_daily_equity_snapshot,
     run_trading_cycle,
     run_us_trading_cycle,
     send_telegram_alert,
@@ -177,6 +178,14 @@ def main():
         msg = format_alert_message(market, res)
         sent = send_telegram_alert(msg)
         print("텔레그램 알림 발송:", sent)
+
+    # 실전 모의투자 일별 누적 자산·수익률·MDD 영구 장부 자동 기록 (GitHub 동기화)
+    snap = record_daily_equity_snapshot(market)
+    if snap:
+        print(
+            f"📒 일별 영구 장부 기록 완료: {snap['date']} [{snap['market']}] "
+            f"총평가 {snap['total_eval_krw']:,}원 | 수익률 {snap['eval_profit_rate']:+.2f}% | MDD {snap['mdd_pct']:+.2f}%"
+        )
 
 
 if __name__ == "__main__":
