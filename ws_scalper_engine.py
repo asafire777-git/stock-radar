@@ -559,12 +559,16 @@ class KISWebSocketScalper:
         if self.dry_run:
             _log("🧪 DRY-RUN 모드: 실시간 체결 감시 및 로그 기록만 수행 (실제 매도 주문 차단)")
 
+        _last_offhours_log = 0.0
         while True:
             kr_open, us_open = get_active_market_window()
             if not (kr_open or us_open or self.force_open):
-                _log("🌙 현재 정규장 외 시간입니다. 60초 후 장 개장 여부를 다시 확인합니다...")
+                if time.time() - _last_offhours_log >= 3600:
+                    _log("🌙 현재 정규장 외 시간입니다. 장 개장 시 자동 연결됩니다 (절전 대기 중).")
+                    _last_offhours_log = time.time()
                 await asyncio.sleep(60)
                 continue
+            _last_offhours_log = 0.0
 
             cfg = load_autotrader_config()
             if cfg.get("kill_switch", False):

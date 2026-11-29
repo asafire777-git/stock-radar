@@ -1,11 +1,9 @@
 name: N-Stock Phase 2 Unattended VTS Auto-Trader
 
 on:
-  schedule:
-    # 🇰🇷 한국 정규장 (평일 09:05~15:20 KST = 00:05~06:20 UTC) 10분마다 실행
-    - cron: '*/10 0-6 * * 1-5'
-    # 🇺🇸 미국 정규장 (23:35~05:50 KST = 14:35~20:50 UTC) 15분마다 실행
-    - cron: '*/15 14-20 * * 1-5'
+  # 정밀 스케줄링은 Cloudflare Workers Cron(nstock-autotrader-cron)이
+  # 평일 정규장(KST) 시간대에만 workflow_dispatch로 정확히 호출합니다.
+  # (GitHub 자체 schedule은 중복 실행 및 주말 지연 실행 원인이므로 제거)
   workflow_dispatch:
     inputs:
       market:
