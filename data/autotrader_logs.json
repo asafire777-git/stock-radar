@@ -94,5 +94,17 @@
     "status": "성공",
     "order_no": "0000015280",
     "timestamp": "2026-11-30 10:21:54"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "277810",
+    "name": "레인보우로보틱스",
+    "qty": 1,
+    "price": 578000,
+    "reason": "AI S등급(85점) · 상승확률 85.9%",
+    "status": "성공",
+    "order_no": "0000019466",
+    "timestamp": "2026-11-30 11:31:53"
   }
 ]
