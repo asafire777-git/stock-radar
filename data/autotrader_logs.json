@@ -1,5 +1,53 @@
 [
   {
+    "mode": "VTS_US_LIVE",
+    "action": "BUY",
+    "code": "PLTR",
+    "name": "팔란티어",
+    "qty": 2,
+    "price": ".12",
+    "reason": "미국 AI S등급(86점) · 상승확률 82.9%",
+    "status": "성공",
+    "order_no": "0000033146",
+    "timestamp": "2026-11-28 00:58:37"
+  },
+  {
+    "mode": "VTS_US_LIVE",
+    "action": "BUY",
+    "code": "TSLA",
+    "name": "테슬라",
+    "qty": 1,
+    "price": ".66",
+    "reason": "미국 AI S등급(86점) · 상승확률 83.1%",
+    "status": "성공",
+    "order_no": "0000033147",
+    "timestamp": "2026-11-28 00:58:38"
+  },
+  {
+    "mode": "VTS_US_LIVE",
+    "action": "BUY",
+    "code": "IONQ",
+    "name": "아이온큐",
+    "qty": 19,
+    "price": ".31",
+    "reason": "미국 AI A등급(83점) · 상승확률 79.9%",
+    "status": "성공",
+    "order_no": "0000033148",
+    "timestamp": "2026-11-28 00:58:39"
+  },
+  {
+    "mode": "VTS_US_LIVE",
+    "action": "BUY",
+    "code": "APP",
+    "name": "앱러빈",
+    "qty": 1,
+    "price": ".65",
+    "reason": "미국 AI A등급(81점) · 상승확률 78.5%",
+    "status": "성공",
+    "order_no": "0000033149",
+    "timestamp": "2026-11-28 00:58:40"
+  },
+  {
     "mode": "VTS_LIVE",
     "action": "BUY",
     "code": "356680",

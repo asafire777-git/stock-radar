@@ -222,14 +222,26 @@ class KISVirtualBroker:
             if resp.status_code != 200 or data.get("rt_cd") != "0":
                 return _load_kr_cached_fallback(f"잔고 조회 오류: {data.get('msg1', resp.text[:100])}")
             out2 = (data.get("output2") or [{}])[0]
+            dnca_raw = int(float(out2.get("dnca_tot_amt", 0)))
+            prvs_d2 = int(float(out2.get("prvs_rcdl_excc_amt", 0)))
+            p_tot = int(float(out2.get("pchs_amt_smtl_amt", 0)))
+            # 국내주식 T+2 결제 특성상 매수 당일 예수금(dnca_tot_amt)이 그대로 유지되므로,
+            # D+2 가수도정산금액(prvs_rcdl_excc_amt) 우선 반영, 미차감 시 당일 매입금액을 차감해 실주문가능액 산출
+            if 0 < prvs_d2 < dnca_raw:
+                real_cash = prvs_d2
+            elif p_tot > 0 and dnca_raw >= p_tot and (prvs_d2 == 0 or prvs_d2 == dnca_raw):
+                real_cash = max(0, dnca_raw - p_tot)
+            else:
+                real_cash = prvs_d2 if prvs_d2 > 0 else dnca_raw
+
             summary = {
                 "total_eval": int(float(out2.get("tot_evlu_amt", 0))),
-                "cash_available": int(float(out2.get("dnca_tot_amt", 0))),
+                "cash_available": real_cash,
+                "cash_dnca_raw": dnca_raw,
                 "stock_eval": int(float(out2.get("scts_evlu_amt", 0))),
                 "eval_profit": int(float(out2.get("evlu_pfls_smtl_amt", 0))),
-                "purchase_total": int(float(out2.get("pchs_amt_smtl_amt", 0))),
+                "purchase_total": p_tot,
             }
-            p_tot = summary["purchase_total"]
             summary["eval_profit_rate"] = round((summary["eval_profit"] / p_tot * 100.0), 2) if p_tot > 0 else 0.0
 
             holdings = []

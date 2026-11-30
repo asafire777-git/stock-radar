@@ -842,7 +842,8 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
             cash_sub = f"잔여 매수가능 (약 ${est_usd:,.0f} · 미국매입 {us_pchs_krw:,}원 차감)" if us_pchs_krw > 0 else f"통합 원화 예수금 (약 ${est_usd:,.0f} 매수 가능)"
         else:
             cash_disp = f"{s.get('cash_available', 0):,}원" if bal_data.get("ok") else "-"
-            cash_sub = "예수금 기준"
+            _p_tot = int(s.get("purchase_total", 0))
+            cash_sub = f"D+2 정산 반영 실주문가능액 (매입 {_p_tot:,}원 차감)" if _p_tot > 0 else "예수금 기준"
         st.html(f"""
         <div style="background:{card_bg}; border:1px solid {border_color}; border-top:3px solid #8B5CF6; border-radius:14px; padding:15px 18px;">
             <div style="font-size:0.74rem; color:{text_secondary}; font-weight:700;">💵 주문 가능 현금</div>
@@ -1183,8 +1184,23 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
     st.markdown("#### 🧾 자동매매 실행 감사 로그 (최신 30건)")
     t_logs = load_trade_logs(limit=30)
     if t_logs:
-        df_tl = pd.DataFrame(t_logs)
-        st.dataframe(df_tl, use_container_width=True, hide_index=True, height=220)
+        log_filter = st.radio(
+            "로그 시장 필터",
+            ["전체 (국내+미국)", "🇰🇷 국내주식만", "🇺🇸 미국주식만"],
+            horizontal=True,
+            label_visibility="collapsed",
+            key="kis_trade_log_market_filter",
+        )
+        filtered_logs = t_logs
+        if "미국" in log_filter:
+            filtered_logs = [x for x in t_logs if "_US" in str(x.get("mode", "")).upper()]
+        elif "국내" in log_filter:
+            filtered_logs = [x for x in t_logs if "_US" not in str(x.get("mode", "")).upper()]
+        if filtered_logs:
+            df_tl = pd.DataFrame(filtered_logs)
+            st.dataframe(df_tl, use_container_width=True, hide_index=True, height=220)
+        else:
+            st.info(f"선택한 시장({log_filter})의 체결 로그가 아직 없습니다.")
     else:
         st.info("아직 실행된 자동매매 / 시뮬레이션 로그가 없습니다. 위 [🔍 지금 시그널 스캔] 버튼으로 바로 테스트해 보세요!")
 
