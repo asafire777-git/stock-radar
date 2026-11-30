@@ -1,11 +1,11 @@
 {
   "APP": {
-    "peak_rt": 1.56,
+    "peak_rt": 1.71,
     "partial_done": false,
     "sl_strikes": 0
   },
   "IONQ": {
-    "peak_rt": 5.15,
+    "peak_rt": 5.77,
     "partial_done": false,
     "sl_strikes": 0
   },
@@ -15,7 +15,7 @@
     "sl_strikes": 0
   },
   "RDDT": {
-    "peak_rt": -0.77,
+    "peak_rt": -0.08,
     "partial_done": false,
     "sl_strikes": 0
   },
