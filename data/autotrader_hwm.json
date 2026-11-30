@@ -1,6 +1,6 @@
 {
   "APP": {
-    "peak_rt": 5.34,
+    "peak_rt": 5.4,
     "partial_done": false,
     "sl_strikes": 0
   },
@@ -15,7 +15,7 @@
     "sl_strikes": 0
   },
   "RDDT": {
-    "peak_rt": 0.11,
+    "peak_rt": 0.18,
     "partial_done": false,
     "sl_strikes": 0
   },
