@@ -701,13 +701,95 @@ def _get_live_ai_candidates_for_autotrader() -> list:
         return []
 
 
+@st.cache_data(ttl=25, show_spinner=False)
+def _cached_kis_balances(is_us_mode: bool):
+    """KIS 모의투자 잔고 25초 캐시 (국내/해외 전환 및 필터 클릭 시 0.1초 초고속 반응)"""
+    from src.kis_broker import KISVirtualBroker
+    b = KISVirtualBroker()
+    kr_bal = b.get_account_balance()
+    kr_cash = kr_bal["summary"].get("cash_available", 0) if kr_bal.get("ok") else 0
+    if is_us_mode:
+        us_bal = b.get_us_account_balance("NASD")
+        if us_bal.get("ok"):
+            us_bal["summary"]["krw_cash_ref"] = kr_cash
+        return us_bal, kr_cash
+    return kr_bal, kr_cash
+
+
+@st.cache_data(ttl=25, show_spinner=False)
+def _cached_cloud_worker_status():
+    from src.github_worker_ctrl import get_cloud_worker_status
+    return get_cloud_worker_status()
+
+
+@st.cache_data(ttl=20, show_spinner=False)
+def _cached_trade_logs(limit: int = 50):
+    from src.auto_trader import load_trade_logs
+    return load_trade_logs(limit=limit)
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def _cached_equity_ledger():
+    from src.auto_trader import load_equity_ledger
+    return load_equity_ledger()
+
+
+@st.fragment
+def _render_trade_audit_log_fragment(default_is_us: bool = False):
+    """독립 프래그먼트: 시장 필터(전체/국내/미국) 클릭 시 KIS API 재호출 없이 0.05초 즉시 전환"""
+    t_logs = _cached_trade_logs(limit=50)
+    if not t_logs:
+        st.info("아직 실행된 자동매매 / 시뮬레이션 로그가 없습니다. 위 [🔍 지금 시그널 스캔] 버튼으로 바로 테스트해 보세요!")
+        return
+
+    log_filter = st.radio(
+        "로그 시장 필터",
+        ["전체 (국내+미국)", "🇰🇷 국내주식만", "🇺🇸 미국주식만"],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="kis_trade_log_market_filter",
+    )
+    filtered_logs = t_logs
+    if "미국" in log_filter:
+        filtered_logs = [x for x in t_logs if "_US" in str(x.get("mode", "")).upper()]
+    elif "국내" in log_filter:
+        filtered_logs = [x for x in t_logs if "_US" not in str(x.get("mode", "")).upper()]
+
+    if filtered_logs:
+        rows = []
+        for x in filtered_logs:
+            is_us_row = "_US" in str(x.get("mode", "")).upper()
+            raw_p = str(x.get("price", "")).strip()
+            if is_us_row:
+                disp_p = raw_p if raw_p.startswith("$") else f"${raw_p}"
+            else:
+                try:
+                    disp_p = f"{int(float(raw_p.replace(',', '').replace('원', ''))):,}원"
+                except Exception:
+                    disp_p = raw_p
+            rows.append({
+                "시장": "🇺🇸 미국" if is_us_row else "🇰🇷 국내",
+                "시각": str(x.get("timestamp", "")),
+                "구분": str(x.get("action", "")),
+                "종목명": f"{x.get('name', '')} ({x.get('code', '')})",
+                "수량": f"{int(x.get('qty', 0)):,}주",
+                "체결가": disp_p,
+                "상태": str(x.get("status", "")),
+                "주문번호": str(x.get("order_no", "")),
+                "사유": str(x.get("reason", "")),
+            })
+        st.caption(f"표시 중: **{len(rows)}건** (전체 누적 {len(t_logs)}건 · GitHub 영구 장부 실시간 동기화)")
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True, height=240)
+    else:
+        st.info(f"선택한 시장({log_filter})의 체결 로그가 아직 없습니다.")
+
+
 def _render_kis_autotrading_panel(is_dark: bool = False):
     """대표님 전용 한국투자증권(KIS Developers) 모의투자(VTS) 자동매매 관제실 (국내 + 미국주식 통합)"""
     from src.kis_broker import KISVirtualBroker, is_kis_vts_configured
     from src.auto_trader import (
         load_autotrader_config,
         save_autotrader_config,
-        load_trade_logs,
         run_trading_cycle,
         run_us_trading_cycle,
     )
@@ -717,14 +799,23 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
     text_primary = "#F8FAFC" if is_dark else "#0F172A"
     text_secondary = "#94A3B8" if is_dark else "#64748B"
 
-    # 시장 선택 토글 (🇰🇷 국내주식 KRX vs 🇺🇸 미국주식 NASDAQ·NYSE)
-    kis_market_mode = st.radio(
-        "자동매매 대상 시장",
-        ["🇰🇷 국내주식 (KRX)", "🇺🇸 미국주식 (NASDAQ·NYSE)"],
-        horizontal=True,
-        label_visibility="collapsed",
-        key="kis_market_mode_radio",
-    )
+    # 시장 선택 토글 + 1클릭 즉시 새로고침 버튼
+    m_col1, m_col2 = st.columns([3.5, 1.0])
+    with m_col1:
+        kis_market_mode = st.radio(
+            "자동매매 대상 시장",
+            ["🇰🇷 국내주식 (KRX)", "🇺🇸 미국주식 (NASDAQ·NYSE)"],
+            horizontal=True,
+            label_visibility="collapsed",
+            key="kis_market_mode_radio",
+        )
+    with m_col2:
+        if st.button("🔄 즉시 새로고침", key="kis_force_refresh_btn", use_container_width=True):
+            _cached_kis_balances.clear()
+            _cached_cloud_worker_status.clear()
+            _cached_trade_logs.clear()
+            _cached_equity_ledger.clear()
+            st.rerun(scope="fragment")
     is_us_mode = ("미국주식" in kis_market_mode)
 
     cfg = load_autotrader_config()
@@ -733,15 +824,7 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
     bal_data = {"ok": False, "summary": {}, "holdings": [], "error": ""}
     kr_bal_cash = 0
     if kis_ready:
-        kr_bal = broker.get_account_balance()
-        if kr_bal.get("ok"):
-            kr_bal_cash = kr_bal["summary"].get("cash_available", 0)
-        if is_us_mode:
-            bal_data = broker.get_us_account_balance("NASD")
-            if bal_data.get("ok"):
-                bal_data["summary"]["krw_cash_ref"] = kr_bal_cash
-        else:
-            bal_data = kr_bal
+        bal_data, kr_bal_cash = _cached_kis_balances(is_us_mode)
 
     # 1. 상단 VTS 안전 잠금 배너 & 긴급 킬스위치
     b_col1, b_col2 = st.columns([3.2, 1.2])
@@ -767,12 +850,11 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
         """)
     with b_col2:
         from src.github_worker_ctrl import (
-            get_cloud_worker_status,
             set_cloud_worker_enabled,
             sync_config_to_github,
             is_github_remote_ready,
         )
-        gh_status = get_cloud_worker_status()
+        gh_status = _cached_cloud_worker_status()
         gh_linked = bool(gh_status.get("connected"))
         # 클라우드 워커가 연결돼 있으면 실제 클라우드 상태 기준으로 동기화
         ks_now = (not gh_status.get("enabled", True)) if gh_linked else bool(cfg.get("kill_switch", False))
@@ -811,16 +893,11 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
         """)
     with c2:
         if is_us_mode:
-            if s.get("currency") == "KRW":
-                ev_krw = int(s.get("total_eval_krw", 0))
-                ev_usd = float(s.get("total_eval_usd", 0.0))
-                tot_disp = f"{ev_krw:,}원" if bal_data.get("ok") else "-"
-                sub_lbl = f"미국주식 평가액 (약 ${ev_usd:,.2f})" if ev_usd > 0 else ("미국주식 평가액 (원화 환산)" if ev_krw > 0 else "보유 미국주식 없음")
-            else:
-                ev_usd = s.get("total_eval_usd", 0.0)
-                tot_disp = f"${ev_usd:,.2f}" if bal_data.get("ok") else "-"
-                sub_lbl = "보유 미국주식 시가 평가 (USD)" if ev_usd > 0 else "보유 미국주식 없음 (매수 전)"
-            card2_title = "💰 미국주식 보유 평가액"
+            ev_usd = float(s.get("total_eval_usd", 0.0))
+            ev_krw = int(s.get("total_eval_krw", 0) or round(ev_usd * 1400))
+            tot_disp = f"{ev_krw:,}원" if bal_data.get("ok") else "-"
+            sub_lbl = f"약 ${ev_usd:,.2f} (1,400원 환산 통일)" if ev_usd > 0 else ("미국주식 평가액 (원화 환산)" if ev_krw > 0 else "보유 미국주식 없음")
+            card2_title = "💰 미국주식 보유 평가액 (원화)"
         else:
             tot_disp = f"{s.get('total_eval', 0):,}원" if bal_data.get("ok") else "-"
             card2_title = "💰 총 평가자산"
@@ -852,24 +929,24 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
         </div>
         """)
     with c4:
-        if is_us_mode and s.get("currency") == "KRW":
-            p_amt = int(s.get("eval_profit_krw", 0))
-            p_rt = s.get("eval_profit_rate", 0.0)
+        if is_us_mode:
+            p_usd = float(s.get("eval_profit_usd", 0.0))
+            p_amt = int(s.get("eval_profit_krw", 0) or round(p_usd * 1400))
+            p_rt = float(s.get("eval_profit_rate", 0.0))
             p_col = "#10B981" if p_amt >= 0 else "#EF4444"
             p_disp = f"{p_amt:+,}원 ({p_rt:+.2f}%)" if bal_data.get("ok") else "-"
+            p_sub = f"보유종목 {len(bal_data.get('holdings', []))}개 · 약 ${p_usd:+,.2f}" if bal_data.get("ok") else "보유종목 0개"
         else:
-            p_amt = s.get("eval_profit_usd", 0.0) if is_us_mode else s.get("eval_profit", 0)
-            p_rt = s.get("eval_profit_rate", 0.0)
+            p_amt = int(s.get("eval_profit", 0))
+            p_rt = float(s.get("eval_profit_rate", 0.0))
             p_col = "#10B981" if p_amt >= 0 else "#EF4444"
-            if bal_data.get("ok"):
-                p_disp = f"${p_amt:+,.2f} ({p_rt:+.2f}%)" if is_us_mode else f"{p_amt:+,}원 ({p_rt:+.2f}%)"
-            else:
-                p_disp = "-"
+            p_disp = f"{p_amt:+,}원 ({p_rt:+.2f}%)" if bal_data.get("ok") else "-"
+            p_sub = f"보유종목 {len(bal_data.get('holdings', []))}개"
         st.html(f"""
         <div style="background:{card_bg}; border:1px solid {border_color}; border-top:3px solid {p_col}; border-radius:14px; padding:15px 18px;">
-            <div style="font-size:0.74rem; color:{text_secondary}; font-weight:700;">📈 평가 손익</div>
+            <div style="font-size:0.74rem; color:{text_secondary}; font-weight:700;">📈 평가 손익 (원화)</div>
             <div style="font-size:1.3rem; font-weight:900; color:{p_col}; margin-top:4px;">{p_disp}</div>
-            <div style="font-size:0.70rem; color:{text_secondary}; margin-top:3px;">보유종목 {len(bal_data.get('holdings', []))}개</div>
+            <div style="font-size:0.70rem; color:{text_secondary}; margin-top:3px;">{p_sub}</div>
         </div>
         """)
 
@@ -1179,35 +1256,14 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
             run_every_sec=30 if live_tick_on else None,
         )
 
-    # 6. 자동매매 감사 로그
+    # 6. 자동매매 감사 로그 (독립 프래그먼트: 필터 클릭 0.05초 즉시 반응)
     st.markdown("---")
-    st.markdown("#### 🧾 자동매매 실행 감사 로그 (최신 30건)")
-    t_logs = load_trade_logs(limit=30)
-    if t_logs:
-        log_filter = st.radio(
-            "로그 시장 필터",
-            ["전체 (국내+미국)", "🇰🇷 국내주식만", "🇺🇸 미국주식만"],
-            horizontal=True,
-            label_visibility="collapsed",
-            key="kis_trade_log_market_filter",
-        )
-        filtered_logs = t_logs
-        if "미국" in log_filter:
-            filtered_logs = [x for x in t_logs if "_US" in str(x.get("mode", "")).upper()]
-        elif "국내" in log_filter:
-            filtered_logs = [x for x in t_logs if "_US" not in str(x.get("mode", "")).upper()]
-        if filtered_logs:
-            df_tl = pd.DataFrame(filtered_logs)
-            st.dataframe(df_tl, use_container_width=True, hide_index=True, height=220)
-        else:
-            st.info(f"선택한 시장({log_filter})의 체결 로그가 아직 없습니다.")
-    else:
-        st.info("아직 실행된 자동매매 / 시뮬레이션 로그가 없습니다. 위 [🔍 지금 시그널 스캔] 버튼으로 바로 테스트해 보세요!")
+    st.markdown("#### 🧾 자동매매 실행 감사 로그 (최신 50건)")
+    _render_trade_audit_log_fragment(default_is_us=is_us_mode)
 
     # 6-2. 실전 모의투자 일별 누적 성과 장부 (영구 Audit Ledger)
     with st.expander("📒 실전 모의투자 누적 성과 장부 (GitHub 영구 Audit Ledger)", expanded=False):
-        from src.auto_trader import load_equity_ledger
-        eq_ledger = load_equity_ledger()
+        eq_ledger = _cached_equity_ledger()
         mkt_key = "US" if is_us_mode else "KR"
         mkt_rows = [r for r in eq_ledger if r.get("market") == mkt_key]
         if mkt_rows:

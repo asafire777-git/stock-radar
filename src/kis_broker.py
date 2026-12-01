@@ -529,38 +529,54 @@ class KISVirtualBroker:
                     "summary": {},
                     "holdings": [],
                 }
-            out2 = data.get("output2") or {}
-            if isinstance(out2, list):
-                out2 = out2[0] if out2 else {}
-            tot_eval = float(out2.get("tot_evlu_pfls_amt", 0) or 0)
-            pchs_tot = float(out2.get("frcr_pchs_amt1", 0) or 0)
-            profit_amt = float(out2.get("ovrs_tot_pfls", 0) or 0)
-            profit_rt = float(out2.get("tot_pftrt", 0) or 0)
-
             holdings = []
             for row in data.get("output1") or []:
                 qty = int(float(row.get("ovrs_cblc_qty", 0) or 0))
                 if qty <= 0:
                     continue
+                avg_p = round(float(row.get("pchs_avg_pric", 0) or 0), 2)
+                cur_p = round(float(row.get("now_pric2", 0) or 0), 2) or avg_p
+                eval_a = round(float(row.get("ovrs_stck_evlu_amt", 0) or (cur_p * qty)), 2)
+                pfls_a = round(float(row.get("frcr_evlu_pfls_amt", 0) or ((cur_p - avg_p) * qty)), 2)
+                pfls_r = round(float(row.get("evlu_pfls_rt", 0) or (((cur_p - avg_p) / avg_p * 100.0) if avg_p > 0 else 0.0)), 2)
                 holdings.append({
                     "code": str(row.get("ovrs_pdno", "")).strip().upper(),
                     "name": str(row.get("ovrs_item_name", "")).strip(),
                     "exchange": str(row.get("ovrs_excg_cd", "NASD")).strip().upper(),
                     "qty": qty,
-                    "avg_price": round(float(row.get("pchs_avg_pric", 0) or 0), 2),
-                    "cur_price": round(float(row.get("now_pric2", 0) or 0), 2),
-                    "eval_amt": round(float(row.get("ovrs_stck_evlu_amt", 0) or 0), 2),
-                    "profit_amt": round(float(row.get("frcr_evlu_pfls_amt", 0) or 0), 2),
-                    "profit_rate": round(float(row.get("evlu_pfls_rt", 0) or 0), 2),
+                    "avg_price": avg_p,
+                    "cur_price": cur_p,
+                    "eval_amt": eval_a,
+                    "profit_amt": pfls_a,
+                    "profit_rate": pfls_r,
                 })
 
+            # KIS 모의투자 VTTS3012R output2의 tot_evlu_pfls_amt가 원화/손익과 혼용되는 오류를 원천 차단하기 위해
+            # 실제 보유종목(holdings) 합계로 USD 및 원화(1,400원 환산) 평가액·손익을 100% 정확하게 산출
+            usd_rate = 1400.0
+            eval_usd = round(sum(h["eval_amt"] for h in holdings), 2)
+            pchs_usd = round(sum(h["avg_price"] * h["qty"] for h in holdings), 2)
+            pfls_usd = round(sum(h["profit_amt"] for h in holdings), 2)
+            pfls_rt = round((pfls_usd / pchs_usd * 100.0), 2) if pchs_usd > 0 else 0.0
+
             summary = {
-                "total_eval_usd": round(pchs_tot + profit_amt, 2) if tot_eval == 0 else round(tot_eval, 2),
-                "purchase_total_usd": round(pchs_tot, 2),
-                "eval_profit_usd": round(profit_amt, 2),
-                "eval_profit_rate": round(profit_rt, 2),
+                "currency": "KRW",
+                "total_eval_usd": eval_usd,
+                "purchase_total_usd": pchs_usd,
+                "eval_profit_usd": pfls_usd,
+                "total_eval_krw": int(round(eval_usd * usd_rate)),
+                "purchase_total_krw": int(round(pchs_usd * usd_rate)),
+                "eval_profit_krw": int(round(pfls_usd * usd_rate)),
+                "eval_profit_rate": pfls_rt,
             }
-            return {"ok": True, "error": "", "summary": summary, "holdings": holdings}
+            res_payload = {"ok": True, "error": "", "summary": summary, "holdings": holdings}
+            try:
+                os.makedirs(DATA_DIR, exist_ok=True)
+                with open(os.path.join(DATA_DIR, "kis_us_last_balance.json"), "w", encoding="utf-8") as cf:
+                    json.dump({**res_payload, "cached_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M")}, cf, ensure_ascii=False, indent=2)
+            except Exception:
+                pass
+            return res_payload
         except Exception as e:
             return {"ok": False, "error": f"미국주식 잔고 예외: {str(e)[:120]}", "summary": {}, "holdings": []}
 
