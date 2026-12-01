@@ -750,9 +750,9 @@ def _render_trade_audit_log_fragment(default_is_us: bool = False):
         key="kis_trade_log_market_filter",
     )
     filtered_logs = t_logs
-    if "미국" in log_filter:
+    if "미국주식만" in log_filter:
         filtered_logs = [x for x in t_logs if "_US" in str(x.get("mode", "")).upper()]
-    elif "국내" in log_filter:
+    elif "국내주식만" in log_filter:
         filtered_logs = [x for x in t_logs if "_US" not in str(x.get("mode", "")).upper()]
 
     if filtered_logs:
