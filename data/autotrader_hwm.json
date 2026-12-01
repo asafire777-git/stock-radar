@@ -1,6 +1,6 @@
 {
   "APP": {
-    "peak_rt": 6.49,
+    "peak_rt": 7.77,
     "partial_done": false,
     "sl_strikes": 0
   },
@@ -10,17 +10,17 @@
     "sl_strikes": 0
   },
   "PLTR": {
-    "peak_rt": 2.89,
+    "peak_rt": 3.9,
     "partial_done": false,
     "sl_strikes": 0
   },
   "RDDT": {
-    "peak_rt": 2.32,
+    "peak_rt": 3.13,
     "partial_done": false,
     "sl_strikes": 0
   },
   "TSLA": {
-    "peak_rt": 4.96,
+    "peak_rt": 5.06,
     "partial_done": false,
     "sl_strikes": 0
   }
