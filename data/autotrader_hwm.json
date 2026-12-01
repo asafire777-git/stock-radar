@@ -1,26 +1,26 @@
 {
   "APP": {
-    "peak_rt": 5.02,
+    "peak_rt": 6.49,
     "partial_done": false,
     "sl_strikes": 0
   },
   "IONQ": {
-    "peak_rt": 6.54,
+    "peak_rt": 8.99,
     "partial_done": false,
     "sl_strikes": 0
   },
   "PLTR": {
-    "peak_rt": 2.33,
+    "peak_rt": 2.89,
     "partial_done": false,
     "sl_strikes": 0
   },
   "RDDT": {
-    "peak_rt": 1.36,
+    "peak_rt": 2.32,
     "partial_done": false,
     "sl_strikes": 0
   },
   "TSLA": {
-    "peak_rt": 4.61,
+    "peak_rt": 4.96,
     "partial_done": false,
     "sl_strikes": 0
   }
