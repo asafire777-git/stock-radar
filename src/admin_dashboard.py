@@ -1088,17 +1088,34 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
             <div style="font-size:0.70rem; color:{text_secondary}; margin-top:3px;">{'🇺🇸 미국주식 (VTTS3012R)' if is_us_mode else '🇰🇷 국내주식 (VTTC8434R)'}</div>
         </div>
         """)
+    # 통합 계좌 설정(시장별 예산 상한 + 비상현금 비율)을 국내/미국 개별 탭 잔고·예수금에도 연동
+    _kr_s_all = kr_bal.get("summary") or {}
+    _us_s_all = us_bal.get("summary") or {}
+    _kr_eval_all = int(_kr_s_all.get("stock_eval", 0)) if kr_bal.get("ok") else 0
+    _us_eval_all = int(_us_s_all.get("total_eval_krw", 0) or round(float(_us_s_all.get("total_eval_usd", 0.0)) * 1400)) if us_bal.get("ok") else 0
+    _us_pchs_all = int(_us_s_all.get("purchase_total_krw", 0) or round(float(_us_s_all.get("purchase_total_usd", 0.0)) * 1400)) if us_bal.get("ok") else 0
+    _real_cash_all = max(0, int(kr_bal_cash) - _us_pchs_all) if kr_bal.get("ok") else 0
+    _total_net_all = _real_cash_all + _kr_eval_all + _us_eval_all
+    _min_res_pct = max(0.0, min(80.0, float(cfg.get("min_cash_reserve_pct", 20.0))))
+    _reserve_floor = int(_total_net_all * (_min_res_pct / 100.0))
+    _spendable_cash_all = max(0, _real_cash_all - _reserve_floor)
+    _kr_cap_cfg = int(cfg.get("kr_budget_cap_krw", 5000000))
+    _us_cap_cfg = int(cfg.get("us_budget_cap_krw", 5000000))
+
     with c2:
         if is_us_mode:
             ev_usd = float(s.get("total_eval_usd", 0.0))
             ev_krw = int(s.get("total_eval_krw", 0) or round(ev_usd * 1400))
             tot_disp = f"{ev_krw:,}원" if bal_data.get("ok") else "-"
-            sub_lbl = f"약 ${ev_usd:,.2f} (1,400원 환산 통일)" if ev_usd > 0 else ("미국주식 평가액 (원화 환산)" if ev_krw > 0 else "보유 미국주식 없음")
+            _us_use_rt = (ev_krw / _us_cap_cfg * 100.0) if _us_cap_cfg > 0 else 0.0
+            sub_lbl = f"약 ${ev_usd:,.2f} · 배정 {_us_cap_cfg:,}원 중 {_us_use_rt:.1f}% 투입" if ev_usd > 0 else f"미국 배정 상한 {_us_cap_cfg:,}원 (보유 없음)"
             card2_title = "💰 미국주식 보유 평가액 (원화)"
         else:
-            tot_disp = f"{s.get('total_eval', 0):,}원" if bal_data.get("ok") else "-"
-            card2_title = "💰 총 평가자산"
-            sub_lbl = "모의계좌 총 자산 (예수금+주식)"
+            kr_ev = int(s.get("stock_eval", 0))
+            tot_disp = f"{kr_ev:,}원" if bal_data.get("ok") else "-"
+            _kr_use_rt = (kr_ev / _kr_cap_cfg * 100.0) if _kr_cap_cfg > 0 else 0.0
+            card2_title = "💰 국내주식 보유 평가액"
+            sub_lbl = f"배정 예산 {_kr_cap_cfg:,}원 중 {_kr_use_rt:.1f}% 투입"
         st.html(f"""
         <div style="background:{card_bg}; border:1px solid {border_color}; border-top:3px solid #3B82F6; border-radius:14px; padding:15px 18px;">
             <div style="font-size:0.74rem; color:{text_secondary}; font-weight:700;">{card2_title}</div>
@@ -1108,19 +1125,21 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
         """)
     with c3:
         if is_us_mode:
-            krw_ref = int(s.get("krw_cash_ref", kr_bal_cash))
-            us_pchs_krw = int(s.get("purchase_total_krw", 0))
-            rem_krw = max(0, krw_ref - us_pchs_krw)
-            est_usd = rem_krw / 1400.0 if rem_krw > 0 else 0.0
-            cash_disp = f"{rem_krw:,}원" if kis_ready else "-"
-            cash_sub = f"잔여 매수가능 (약 ${est_usd:,.0f} · 미국매입 {us_pchs_krw:,}원 차감)" if us_pchs_krw > 0 else f"통합 원화 예수금 (약 ${est_usd:,.0f} 매수 가능)"
+            us_cap_left = max(0, _us_cap_cfg - _us_eval_all)
+            us_orderable_krw = min(us_cap_left, _spendable_cash_all) if kr_bal.get("ok") else us_cap_left
+            est_usd = us_orderable_krw / 1400.0 if us_orderable_krw > 0 else 0.0
+            cash_title = "💵 미국 잔여 배정 예산"
+            cash_disp = f"{us_orderable_krw:,}원" if kis_ready else "-"
+            cash_sub = f"약 ${est_usd:,.0f} · 상한 {_us_cap_cfg:,}원·비상현금 {_min_res_pct:.0f}% 반영"
         else:
-            cash_disp = f"{s.get('cash_available', 0):,}원" if bal_data.get("ok") else "-"
-            _p_tot = int(s.get("purchase_total", 0))
-            cash_sub = f"D+2 정산 반영 실주문가능액 (매입 {_p_tot:,}원 차감)" if _p_tot > 0 else "예수금 기준"
+            kr_cap_left = max(0, _kr_cap_cfg - _kr_eval_all)
+            kr_orderable_krw = min(kr_cap_left, _spendable_cash_all) if kr_bal.get("ok") else kr_cap_left
+            cash_title = "💵 국내 잔여 배정 예산"
+            cash_disp = f"{kr_orderable_krw:,}원" if bal_data.get("ok") else "-"
+            cash_sub = f"상한 {_kr_cap_cfg:,}원·비상현금 {_min_res_pct:.0f}% 반영"
         st.html(f"""
         <div style="background:{card_bg}; border:1px solid {border_color}; border-top:3px solid #8B5CF6; border-radius:14px; padding:15px 18px;">
-            <div style="font-size:0.74rem; color:{text_secondary}; font-weight:700;">💵 주문 가능 현금</div>
+            <div style="font-size:0.74rem; color:{text_secondary}; font-weight:700;">{cash_title}</div>
             <div style="font-size:1.3rem; font-weight:900; color:#8B5CF6; margin-top:4px;">{cash_disp}</div>
             <div style="font-size:0.70rem; color:{text_secondary}; margin-top:3px;">{cash_sub}</div>
         </div>
