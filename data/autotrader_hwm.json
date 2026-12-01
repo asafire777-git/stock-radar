@@ -18,5 +18,10 @@
     "peak_rt": 23.78,
     "partial_done": true,
     "sl_strikes": 0
+  },
+  "338840": {
+    "peak_rt": -1.91,
+    "partial_done": false,
+    "sl_strikes": 0
   }
 }
