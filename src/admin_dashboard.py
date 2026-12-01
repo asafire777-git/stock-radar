@@ -702,18 +702,23 @@ def _get_live_ai_candidates_for_autotrader() -> list:
 
 
 @st.cache_data(ttl=25, show_spinner=False)
-def _cached_kis_balances(is_us_mode: bool):
-    """KIS 모의투자 잔고 25초 캐시 (국내/해외 전환 및 필터 클릭 시 0.1초 초고속 반응)"""
+def _cached_unified_balances():
+    """국내 + 미국 모의투자 잔고를 한 번에 조회해 25초 캐시 (3개 탭 전환 0.05초 초고속 공유)"""
     from src.kis_broker import KISVirtualBroker
     b = KISVirtualBroker()
     kr_bal = b.get_account_balance()
+    us_bal = b.get_us_account_balance("NASD")
     kr_cash = kr_bal["summary"].get("cash_available", 0) if kr_bal.get("ok") else 0
-    if is_us_mode:
-        us_bal = b.get_us_account_balance("NASD")
-        if us_bal.get("ok"):
-            us_bal["summary"]["krw_cash_ref"] = kr_cash
-        return us_bal, kr_cash
-    return kr_bal, kr_cash
+    if us_bal.get("ok"):
+        us_bal["summary"]["krw_cash_ref"] = kr_cash
+    return kr_bal, us_bal, kr_cash
+
+
+@st.cache_data(ttl=25, show_spinner=False)
+def _cached_kis_balances(is_us_mode: bool):
+    """KIS 모의투자 잔고 25초 캐시 (통합 캐시 공유)"""
+    kr_bal, us_bal, kr_cash = _cached_unified_balances()
+    return (us_bal, kr_cash) if is_us_mode else (kr_bal, kr_cash)
 
 
 @st.cache_data(ttl=25, show_spinner=False)
@@ -800,35 +805,41 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
     text_secondary = "#94A3B8" if is_dark else "#64748B"
 
     # 시장 선택 토글 + 1클릭 즉시 새로고침 버튼
-    m_col1, m_col2 = st.columns([3.5, 1.0])
+    m_col1, m_col2 = st.columns([3.6, 1.0])
     with m_col1:
         kis_market_mode = st.radio(
             "자동매매 대상 시장",
-            ["🇰🇷 국내주식 (KRX)", "🇺🇸 미국주식 (NASDAQ·NYSE)"],
+            ["🌐 통합 계좌 (전체)", "🇰🇷 국내주식 (KRX)", "🇺🇸 미국주식 (NASDAQ·NYSE)"],
             horizontal=True,
             label_visibility="collapsed",
             key="kis_market_mode_radio",
         )
     with m_col2:
         if st.button("🔄 즉시 새로고침", key="kis_force_refresh_btn", use_container_width=True):
+            _cached_unified_balances.clear()
             _cached_kis_balances.clear()
             _cached_cloud_worker_status.clear()
             _cached_trade_logs.clear()
             _cached_equity_ledger.clear()
             st.rerun(scope="fragment")
+    is_unified_mode = ("통합 계좌" in kis_market_mode)
     is_us_mode = ("미국주식" in kis_market_mode)
 
     cfg = load_autotrader_config()
     kis_ready = is_kis_vts_configured()
     broker = KISVirtualBroker()
+    kr_bal = {"ok": False, "summary": {}, "holdings": [], "error": ""}
+    us_bal = {"ok": False, "summary": {}, "holdings": [], "error": ""}
     bal_data = {"ok": False, "summary": {}, "holdings": [], "error": ""}
     kr_bal_cash = 0
     if kis_ready:
-        bal_data, kr_bal_cash = _cached_kis_balances(is_us_mode)
+        kr_bal, us_bal, kr_bal_cash = _cached_unified_balances()
+        bal_data = us_bal if is_us_mode else kr_bal
 
     # 1. 상단 VTS 안전 잠금 배너 & 긴급 킬스위치
     b_col1, b_col2 = st.columns([3.2, 1.2])
     with b_col1:
+        _banner_ok = (kr_bal.get("ok") or us_bal.get("ok")) if is_unified_mode else bal_data.get("ok")
         _err_raw = bal_data.get("error", "")
         _stale_notice = bal_data.get("stale_notice", "")
         _delay_hint = (
@@ -836,15 +847,15 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
             "💡 <b>안내</b>: 주말(토·일) 또는 평일 <b>17:30~18:00</b> 정산 시간대는 한국투자증권 모의투자(MCI) 서버 점검으로 일시 지연이 잦습니다. "
             "별도 조치 없이 점검 종료 후 자동으로 재연결됩니다."
             "</span>"
-        ) if (kis_ready and not bal_data.get("ok") and ("지연" in _err_raw or "MCI" in _err_raw or is_us_mode)) else ""
+        ) if (kis_ready and not _banner_ok and ("지연" in _err_raw or "MCI" in _err_raw or is_us_mode)) else ""
         _stale_hint = (
             f"<br/><span style='font-size:0.74rem; color:#F59E0B;'>🕒 {_stale_notice}</span>"
-        ) if (kis_ready and bal_data.get("ok") and _stale_notice) else ""
+        ) if (kis_ready and _banner_ok and _stale_notice) else ""
         st.html(f"""
-        <div style="background:{'rgba(16,185,129,0.12)' if (kis_ready and bal_data.get('ok')) else 'rgba(245,158,11,0.12)'}; border:1.5px solid {'#10B981' if (kis_ready and bal_data.get('ok')) else '#F59E0B'}; border-radius:12px; padding:12px 16px; font-size:0.84rem; color:{text_primary};">
+        <div style="background:{'rgba(16,185,129,0.12)' if (kis_ready and _banner_ok) else 'rgba(245,158,11,0.12)'}; border:1.5px solid {'#10B981' if (kis_ready and _banner_ok) else '#F59E0B'}; border-radius:12px; padding:12px 16px; font-size:0.84rem; color:{text_primary};">
             🛡️ <b>모의투자 전용 안전 잠금 (KIS VTS ONLY)</b> · 실전 계좌 호출이 코드 레벨에서 차단되어 있습니다.<br/>
             <span style="font-size:0.78rem; color:{text_secondary};">
-                {'🟢 한국투자증권 모의투자 계좌와 실시간 API 연결 완료' if (kis_ready and bal_data.get('ok')) else ('⚠️ KIS 연결 오류: ' + _err_raw if kis_ready else '🟡 KIS 모의투자 API 키([kis_vts]) 미등록 상태 — 지금 바로 Dry-Run 시뮬레이션 테스트 가능!')}
+                {'🟢 한국투자증권 모의투자 계좌와 실시간 API 연결 완료' if (kis_ready and _banner_ok) else ('⚠️ KIS 연결 오류: ' + _err_raw if kis_ready else '🟡 KIS 모의투자 API 키([kis_vts]) 미등록 상태 — 지금 바로 Dry-Run 시뮬레이션 테스트 가능!')}
             </span>{_stale_hint}{_delay_hint}
         </div>
         """)
@@ -872,12 +883,198 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
             if gh_linked:
                 ok_gh, msg_gh = set_cloud_worker_enabled(enabled=not new_ks)
                 sync_config_to_github(cfg)
+                _cached_cloud_worker_status.clear()
                 st.toast(f"{'🛑' if new_ks else '🟢'} {msg_gh}" if ok_gh else f"⚠️ {msg_gh}")
             else:
                 st.toast("🛑 웹 자동매매 정지됨 (24h 클라우드 원격 제어는 아래 GitHub 토큰 등록 시 통합)" if new_ks else "🟢 자동매매 가동 재개!")
             st.rerun(scope="fragment")
 
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+
+    # =========================================================================
+    # 🌐 [신규] 통합 계좌 (국내+미국 전체 자산 · 예수금 보호 가드레일 · 통합 현황)
+    # =========================================================================
+    if is_unified_mode:
+        kr_s = kr_bal.get("summary") or {}
+        us_s = us_bal.get("summary") or {}
+        kr_h = kr_bal.get("holdings") or []
+        us_h = us_bal.get("holdings") or []
+
+        kr_eval = int(kr_s.get("stock_eval", 0)) if kr_bal.get("ok") else 0
+        kr_pchs = int(kr_s.get("purchase_total", 0)) if kr_bal.get("ok") else 0
+        kr_pfls = int(kr_s.get("eval_profit", 0)) if kr_bal.get("ok") else 0
+
+        us_eval_usd = float(us_s.get("total_eval_usd", 0.0)) if us_bal.get("ok") else 0.0
+        us_eval = int(us_s.get("total_eval_krw", 0) or round(us_eval_usd * 1400)) if us_bal.get("ok") else 0
+        us_pchs = int(us_s.get("purchase_total_krw", 0) or round(float(us_s.get("purchase_total_usd", 0.0)) * 1400)) if us_bal.get("ok") else 0
+        us_pfls = int(us_s.get("eval_profit_krw", 0) or round(float(us_s.get("eval_profit_usd", 0.0)) * 1400)) if us_bal.get("ok") else 0
+
+        # 진짜 잔여 주문가능 현금 (국내 D+2 실주문가능액에서 미국 매입금 차감)
+        real_cash_krw = max(0, int(kr_bal_cash) - us_pchs) if kr_bal.get("ok") else 0
+        total_net_krw = real_cash_krw + kr_eval + us_eval
+        total_pchs_krw = kr_pchs + us_pchs
+        total_pfls_krw = kr_pfls + us_pfls
+        total_pfls_rt = round((total_pfls_krw / total_pchs_krw) * 100.0, 2) if total_pchs_krw > 0 else 0.0
+
+        kr_pct = round((kr_eval / total_net_krw) * 100.0, 1) if total_net_krw > 0 else 0.0
+        us_pct = round((us_eval / total_net_krw) * 100.0, 1) if total_net_krw > 0 else 0.0
+        cash_pct = max(0.0, round(100.0 - kr_pct - us_pct, 1)) if total_net_krw > 0 else 100.0
+
+        uc1, uc2, uc3, uc4 = st.columns(4)
+        with uc1:
+            st.html(f"""
+            <div style="background:{card_bg}; border:1px solid {border_color}; border-top:3px solid #3B82F6; border-radius:14px; padding:15px 18px;">
+                <div style="font-size:0.74rem; color:{text_secondary}; font-weight:700;">💰 총 통합 순자산 (원화)</div>
+                <div style="font-size:1.3rem; font-weight:900; color:#3B82F6; margin-top:4px;">{total_net_krw:,}원</div>
+                <div style="font-size:0.70rem; color:{text_secondary}; margin-top:3px;">국내 {kr_eval:,} + 미국 {us_eval:,} + 현금</div>
+            </div>
+            """)
+        with uc2:
+            st.html(f"""
+            <div style="background:{card_bg}; border:1px solid {border_color}; border-top:3px solid #8B5CF6; border-radius:14px; padding:15px 18px;">
+                <div style="font-size:0.74rem; color:{text_secondary}; font-weight:700;">💵 진짜 주문 가능 현금</div>
+                <div style="font-size:1.3rem; font-weight:900; color:#8B5CF6; margin-top:4px;">{real_cash_krw:,}원</div>
+                <div style="font-size:0.70rem; color:{text_secondary}; margin-top:3px;">현금 비중 <b>{cash_pct:.1f}%</b> (국내+미국 매입 차감)</div>
+            </div>
+            """)
+        with uc3:
+            _up_col = "#10B981" if total_pfls_krw >= 0 else "#EF4444"
+            st.html(f"""
+            <div style="background:{card_bg}; border:1px solid {border_color}; border-top:3px solid {_up_col}; border-radius:14px; padding:15px 18px;">
+                <div style="font-size:0.74rem; color:{text_secondary}; font-weight:700;">📈 통합 평가 손익</div>
+                <div style="font-size:1.3rem; font-weight:900; color:{_up_col}; margin-top:4px;">{total_pfls_krw:+,}원 ({total_pfls_rt:+.2f}%)</div>
+                <div style="font-size:0.70rem; color:{text_secondary}; margin-top:3px;">국내 {kr_pfls:+,}원 · 미국 {us_pfls:+,}원</div>
+            </div>
+            """)
+        with uc4:
+            st.html(f"""
+            <div style="background:{card_bg}; border:1px solid {border_color}; border-top:3px solid #10B981; border-radius:14px; padding:15px 18px;">
+                <div style="font-size:0.74rem; color:{text_secondary}; font-weight:700;">📦 통합 보유 종목</div>
+                <div style="font-size:1.3rem; font-weight:900; color:{text_primary}; margin-top:4px;">총 {len(kr_h) + len(us_h)}종목</div>
+                <div style="font-size:0.70rem; color:{text_secondary}; margin-top:3px;">🇰🇷 국내 {len(kr_h)}개 · 🇺🇸 미국 {len(us_h)}개</div>
+            </div>
+            """)
+
+        # 자산 배분 비율 시각화 막대 (국내 / 미국 / 현금)
+        st.html(f"""
+        <div style="background:{card_bg}; border:1px solid {border_color}; border-radius:12px; padding:12px 16px; margin-top:10px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.78rem; font-weight:700; color:{text_primary}; margin-bottom:6px;">
+                <span>📊 통합 계좌 자산 배분 현황</span>
+                <span style="color:{text_secondary};">🇰🇷 국내 {kr_pct:.1f}% · 🇺🇸 미국 {us_pct:.1f}% · 💵 현금 {cash_pct:.1f}%</span>
+            </div>
+            <div style="display:flex; width:100%; height:12px; border-radius:999px; overflow:hidden; background:#E2E8F0;">
+                <div style="width:{kr_pct}%; background:#3B82F6;" title="국내주식 {kr_pct}%"></div>
+                <div style="width:{us_pct}%; background:#F59E0B;" title="미국주식 {us_pct}%"></div>
+                <div style="width:{cash_pct}%; background:#10B981;" title="주문가능 현금 {cash_pct}%"></div>
+            </div>
+        </div>
+        """)
+
+        # 🛡️ 예수금 보호 & 시장별 예산 상한 가드레일 (실전투자 대비 핵심)
+        st.markdown("---")
+        st.markdown("#### 🛡️ 예수금 보호 & 시장별 예산 배분 가드레일 (실전투자 대비)")
+        with st.container(border=True):
+            gc1, gc2, gc3, gc4 = st.columns([1.1, 1.2, 1.2, 1.1])
+            with gc1:
+                min_res_pct = st.number_input(
+                    "비상 현금 최소 유지 (%)",
+                    min_value=0.0,
+                    max_value=70.0,
+                    value=float(cfg.get("min_cash_reserve_pct", 20.0)),
+                    step=5.0,
+                    key="cfg_min_cash_reserve_pct",
+                    help="전체 순자산 중 최소 이 비율만큼은 비상 현금으로 잠금하여 자동매수가 건드리지 못하게 합니다.",
+                )
+            with gc2:
+                kr_cap_krw = st.number_input(
+                    "🇰🇷 국내주식 예산 상한 (원)",
+                    min_value=500000,
+                    max_value=100000000,
+                    value=int(cfg.get("kr_budget_cap_krw", 5000000)),
+                    step=500000,
+                    key="cfg_kr_budget_cap_krw",
+                    help="국내주식 보유 평가액이 이 상한에 도달하면 국내 신규 매수를 자동 차단합니다.",
+                )
+            with gc3:
+                us_cap_krw = st.number_input(
+                    "🇺🇸 미국주식 예산 상한 (원)",
+                    min_value=500000,
+                    max_value=100000000,
+                    value=int(cfg.get("us_budget_cap_krw", 5000000)),
+                    step=500000,
+                    key="cfg_us_budget_cap_krw",
+                    help="미국주식 원화 환산 평가액이 이 상한에 도달하면 미국 신규 매수를 자동 차단합니다.",
+                )
+            with gc4:
+                st.markdown("<div style='height:27px;'></div>", unsafe_allow_html=True)
+                if st.button("💾 예산 가드레일 저장", key="save_budget_guardrail_btn", type="primary", use_container_width=True):
+                    cfg["min_cash_reserve_pct"] = float(min_res_pct)
+                    cfg["kr_budget_cap_krw"] = int(kr_cap_krw)
+                    cfg["us_budget_cap_krw"] = int(us_cap_krw)
+                    save_autotrader_config(cfg)
+                    if gh_linked:
+                        sync_config_to_github(cfg)
+                    st.toast("✅ 예수금 보호 & 시장별 예산 상한 가드레일이 저장·동기화되었습니다!")
+            st.caption(
+                f"현재 예산 소진율: 🇰🇷 국내 **{kr_eval:,}원 / {int(kr_cap_krw):,}원** ({(kr_eval/kr_cap_krw*100 if kr_cap_krw else 0):.1f}%) · "
+                f"🇺🇸 미국 **{us_eval:,}원 / {int(us_cap_krw):,}원** ({(us_eval/us_cap_krw*100 if us_cap_krw else 0):.1f}%) · "
+                f"비상현금 잠금선 **{int(total_net_krw * min_res_pct / 100.0):,}원** (현재 현금 {real_cash_krw:,}원)"
+            )
+
+        # 📦 통합 보유 종목 전체 현황 (국내 + 미국 한눈에 보기)
+        st.markdown("---")
+        st.markdown("#### 📦 통합 보유 종목 전체 현황 (국내 + 미국)")
+        uni_rows = []
+        for h in kr_h:
+            uni_rows.append({
+                "시장": "🇰🇷 국내",
+                "종목명": f"{h['name']} ({h['code']})",
+                "수량": f"{int(h['qty']):,}주",
+                "매입평단": f"{int(h['avg_price']):,}원",
+                "현재가": f"{int(h['cur_price']):,}원",
+                "평가액 (원화)": f"{int(h['eval_amt']):,}원",
+                "평가손익 (원화)": f"{int(h['profit_amt']):+,}원",
+                "수익률": f"{float(h['profit_rate']):+.2f}%",
+            })
+        for h in us_h:
+            ev_krw_row = int(round(float(h["eval_amt"]) * 1400))
+            pf_krw_row = int(round(float(h["profit_amt"]) * 1400))
+            uni_rows.append({
+                "시장": "🇺🇸 미국",
+                "종목명": f"{h['name']} ({h['code']})",
+                "수량": f"{int(h['qty']):,}주",
+                "매입평단": f"${float(h['avg_price']):,.2f}",
+                "현재가": f"${float(h['cur_price']):,.2f}",
+                "평가액 (원화)": f"{ev_krw_row:,}원 (${float(h['eval_amt']):,.2f})",
+                "평가손익 (원화)": f"{pf_krw_row:+,}원 (${float(h['profit_amt']):+,.2f})",
+                "수익률": f"{float(h['profit_rate']):+.2f}%",
+            })
+        if uni_rows:
+            st.dataframe(pd.DataFrame(uni_rows), use_container_width=True, hide_index=True)
+            st.caption("💡 개별 종목 즉시 매도나 전략 파라미터 조정은 상단의 `🇰🇷 국내주식` 또는 `🇺🇸 미국주식` 탭에서 실행할 수 있습니다.")
+        else:
+            st.info("현재 보유 중인 국내/미국 종목이 없습니다.")
+
+        # 🧾 통합 감사 로그 + 📒 통합 일별 성과 장부
+        st.markdown("---")
+        st.markdown("#### 🧾 자동매매 실행 감사 로그 (최신 50건)")
+        _render_trade_audit_log_fragment(default_is_us=False)
+
+        with st.expander("📒 실전 모의투자 일별 누적 성과 장부 (GitHub 영구 Audit Ledger)", expanded=False):
+            eq_ledger = _cached_equity_ledger()
+            if eq_ledger:
+                df_eq = pd.DataFrame(list(reversed(eq_ledger)))
+                st.dataframe(df_eq, use_container_width=True, hide_index=True, height=220)
+                st.download_button(
+                    "📥 통합 누적 성과 장부 CSV 다운로드",
+                    data=df_eq.to_csv(index=False, encoding="utf-8-sig"),
+                    file_name="nstock_unified_equity_ledger.csv",
+                    mime="text/csv",
+                    key="dl_unified_eq_ledger",
+                )
+            else:
+                st.info("일별 누적 성과 장부 데이터가 아직 없습니다.")
+        return
 
     # 2. 계좌 현황 KPI 카드 4종 (국내 KRW / 미국 USD 자동 전환)
     s = bal_data.get("summary") or {}

@@ -39,6 +39,9 @@ DEFAULT_AUTOTRADER_CONFIG = {
     "enable_regime_sizing": True,      # VIX·지수 국면 + ATR 변동성 역가중 자동 비중 조절
     "trailing_activate_pct": 4.0,      # 트레일링 스탑 발동 수익률 (%)
     "trailing_drop_pct": 2.5,          # 최고 수익률 대비 하락 이탈 시 전량 익절 (%)
+    "min_cash_reserve_pct": 20.0,      # 예수금 보호 가드레일: 전체 순자산 대비 최소 비상현금 유지 비율 (%)
+    "kr_budget_cap_krw": 5000000,      # 국내주식 최대 누적 투입 상한 (원)
+    "us_budget_cap_krw": 5000000,      # 미국주식 최대 누적 투입 상한 (원)
 }
 
 
@@ -594,6 +597,48 @@ def _apply_regime_and_committee(
     return approved, committee_blocked, regime
 
 
+def _apply_cash_and_budget_guardrail(
+    buys: list,
+    cfg: dict,
+    is_us: bool,
+    cash_available_krw: int,
+    total_equity_krw: int,
+    market_invested_krw: int,
+) -> tuple[list, str]:
+    """
+    실전투자 대비 예수금 보호 & 시장별 예산 상한(Cap) 가드레일:
+    1) 전체 순자산의 min_cash_reserve_pct(%)는 비상 현금으로 잠금
+    2) 국내/미국 각각 kr_budget_cap_krw / us_budget_cap_krw 상한 초과 매수 차단
+    """
+    if not buys or total_equity_krw <= 0:
+        return buys, ""
+    reserve_pct = max(0.0, min(80.0, float(cfg.get("min_cash_reserve_pct", 20.0))))
+    min_cash_floor = int(total_equity_krw * (reserve_pct / 100.0))
+    cap_krw = int(cfg.get("us_budget_cap_krw", 5000000) if is_us else cfg.get("kr_budget_cap_krw", 5000000))
+
+    spendable_cash = max(0, int(cash_available_krw) - min_cash_floor)
+    remaining_cap = max(0, cap_krw - int(market_invested_krw))
+    allowed_buys = []
+    block_note = ""
+
+    for b in buys:
+        est_krw = int(round(float(b.get("limit_price_usd", 0)) * int(b.get("qty", 0)) * 1400.0)) if is_us else int(float(b.get("price", 0)) * int(b.get("qty", 0)))
+        if est_krw <= 0:
+            continue
+        if est_krw > spendable_cash:
+            block_note = f"예수금 보호 가드레일 작동 (최소 비상현금 {reserve_pct:.0f}% = {min_cash_floor:,}원 유지)"
+            continue
+        if cap_krw > 0 and est_krw > remaining_cap:
+            mkt_nm = "미국주식" if is_us else "국내주식"
+            block_note = f"{mkt_nm} 예산 상한({cap_krw:,}원) 도달 — 추가 매수 차단"
+            continue
+        allowed_buys.append(b)
+        spendable_cash -= est_krw
+        remaining_cap -= est_krw
+
+    return allowed_buys, block_note
+
+
 def run_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
     """
     1회 자동매매 사이클 실행
@@ -623,6 +668,17 @@ def run_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
     timed_buys, timing_blocked = _apply_intraday_timing_filter(raw_buys, is_us=False, enabled=bool(cfg.get("enable_intraday_timing", True)))
     news_ok_buys, news_blocked = _apply_news_risk_filter(timed_buys, is_us=False, enabled=bool(cfg.get("enable_news_filter", True)))
     buys, committee_blocked, regime_info = _apply_regime_and_committee(news_ok_buys, cfg, is_us=False)
+    if broker.is_ready and summary and buys:
+        buys, cash_block = _apply_cash_and_budget_guardrail(
+            buys=buys,
+            cfg=cfg,
+            is_us=False,
+            cash_available_krw=int(summary.get("cash_available", 0)),
+            total_equity_krw=int(summary.get("total_eval", 0)),
+            market_invested_krw=int(summary.get("stock_eval", 0)),
+        )
+        if cash_block and not blocked_reason and not buys:
+            blocked_reason = cash_block
 
     executed = []
     chased = []
@@ -796,6 +852,25 @@ def run_us_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
     timed_buys, timing_blocked = _apply_intraday_timing_filter(raw_buys, is_us=True, enabled=bool(cfg.get("enable_intraday_timing", True)))
     news_ok_buys, news_blocked = _apply_news_risk_filter(timed_buys, is_us=True, enabled=bool(cfg.get("enable_news_filter", True)))
     buys, committee_blocked, regime_info = _apply_regime_and_committee(news_ok_buys, cfg, is_us=True)
+    if broker.is_ready and summary and buys:
+        try:
+            kr_ref = broker.get_account_balance()
+            kr_sum = kr_ref.get("summary") or {} if kr_ref.get("ok") else {}
+            us_eval_krw = int(summary.get("total_eval_krw", 0) or round(float(summary.get("total_eval_usd", 0)) * 1400))
+            cash_krw = max(0, int(kr_sum.get("cash_available", 0)) - int(summary.get("purchase_total_krw", 0)))
+            tot_eq_krw = int(kr_sum.get("total_eval", 0)) + us_eval_krw
+            buys, cash_block = _apply_cash_and_budget_guardrail(
+                buys=buys,
+                cfg=cfg,
+                is_us=True,
+                cash_available_krw=cash_krw,
+                total_equity_krw=tot_eq_krw,
+                market_invested_krw=us_eval_krw,
+            )
+            if cash_block and not blocked_reason and not buys:
+                blocked_reason = cash_block
+        except Exception:
+            pass
 
     executed = []
     chased = []
