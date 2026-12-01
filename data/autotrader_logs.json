@@ -154,5 +154,17 @@
     "status": "성공",
     "order_no": "0000013901",
     "timestamp": "2026-12-01 09:41:45"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "052460",
+    "name": "아이크래프트",
+    "qty": 58,
+    "price": 7780,
+    "reason": "AI S등급(90점) · 상승확률 90.4%",
+    "status": "성공",
+    "order_no": "0000014997",
+    "timestamp": "2026-12-01 09:51:57"
   }
 ]
