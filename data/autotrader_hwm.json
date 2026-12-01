@@ -1,11 +1,11 @@
 {
   "APP": {
-    "peak_rt": 9.69,
+    "peak_rt": 9.84,
     "partial_done": false,
     "sl_strikes": 0
   },
   "IONQ": {
-    "peak_rt": 9.3,
+    "peak_rt": 9.86,
     "partial_done": false,
     "sl_strikes": 0
   },
@@ -20,7 +20,7 @@
     "sl_strikes": 0
   },
   "TSLA": {
-    "peak_rt": 6.11,
+    "peak_rt": 6.72,
     "partial_done": false,
     "sl_strikes": 0
   }
