@@ -130,5 +130,17 @@
     "status": "성공",
     "order_no": "0000011021",
     "timestamp": "2026-12-01 09:21:52"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "338840",
+    "name": "와이바이오로직스",
+    "qty": 45,
+    "price": 9960,
+    "reason": "AI A등급(80점) · 상승확률 83.7%",
+    "status": "성공",
+    "order_no": "0000012595",
+    "timestamp": "2026-12-01 09:31:50"
   }
 ]
