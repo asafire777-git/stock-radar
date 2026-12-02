@@ -1,26 +1,26 @@
 {
-  "APP": {
-    "peak_rt": 9.84,
+  "052460": {
+    "peak_rt": 5.38,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "IONQ": {
-    "peak_rt": 12.78,
+  "208640": {
+    "peak_rt": 21.77,
+    "partial_done": true,
+    "sl_strikes": 0
+  },
+  "263860": {
+    "peak_rt": 3.88,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "PLTR": {
-    "peak_rt": 6.38,
+  "277810": {
+    "peak_rt": 2.42,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "RDDT": {
-    "peak_rt": 3.73,
-    "partial_done": false,
-    "sl_strikes": 0
-  },
-  "TSLA": {
-    "peak_rt": 6.72,
+  "338840": {
+    "peak_rt": -1.01,
     "partial_done": false,
     "sl_strikes": 0
   }
