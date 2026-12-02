@@ -18,5 +18,10 @@
     "peak_rt": 0.8,
     "partial_done": false,
     "sl_strikes": 0
+  },
+  "000500": {
+    "peak_rt": 0.36,
+    "partial_done": false,
+    "sl_strikes": 0
   }
 }
