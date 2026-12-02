@@ -262,5 +262,17 @@
     "status": "성공",
     "order_no": "0000028664",
     "timestamp": "2026-12-02 13:12:01"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "047310",
+    "name": "파워로직스",
+    "qty": 218,
+    "price": 2980,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000029114",
+    "timestamp": "2026-12-02 13:21:54"
   }
 ]
