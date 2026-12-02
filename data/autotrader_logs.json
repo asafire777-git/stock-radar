@@ -190,5 +190,17 @@
     "status": "성공",
     "order_no": "0000012298",
     "timestamp": "2026-12-02 09:41:47"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "000500",
+    "name": "가온전선",
+    "qty": 2,
+    "price": 280500,
+    "reason": "AI S등급(90점) · 상승확률 90.4%",
+    "status": "성공",
+    "order_no": "0000013474",
+    "timestamp": "2026-12-02 09:51:57"
   }
 ]
