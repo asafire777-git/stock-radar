@@ -226,5 +226,17 @@
     "status": "성공",
     "order_no": "0000019522",
     "timestamp": "2026-12-02 10:51:52"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "017510",
+    "name": "세명전기",
+    "qty": 102,
+    "price": 6330,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000019537",
+    "timestamp": "2026-12-02 10:51:57"
   }
 ]
