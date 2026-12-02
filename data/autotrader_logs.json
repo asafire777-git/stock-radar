@@ -238,5 +238,17 @@
     "status": "성공",
     "order_no": "0000019537",
     "timestamp": "2026-12-02 10:51:57"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "469610",
+    "name": "이노테크",
+    "qty": 52,
+    "price": 12470,
+    "reason": "AI S등급(90점) · 상승확률 90.4%",
+    "status": "성공",
+    "order_no": "0000020335",
+    "timestamp": "2026-12-02 11:01:58"
   }
 ]
