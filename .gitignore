@@ -9,3 +9,7 @@ data/ga4_service_account.json
 data/users/
 data/users.json
 data/kis_vts_token.json
+data/ws_scalper.log
+data/ws_scalper.log.1
+data/ws_scalper.pid
+data/ws_scalper_heartbeat.json

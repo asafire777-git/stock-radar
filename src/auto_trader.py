@@ -258,9 +258,55 @@ def load_equity_ledger() -> list:
     return merged
 
 
+def _estimate_us_realized_profit_krw(fx_rate: float = 1400.0) -> int:
+    """
+    KIS 모의투자(VTS) 해외주식 매도 대금은 국내 원화 D+2 예수금에 즉시 합산되지 않으므로,
+    영구 매매 로그의 미국주식 청산/분할익절 실현손익을 원화로 환산해 장부 착시(익절 시 MDD 급락)를 방지.
+    """
+    try:
+        logs = load_trade_logs()
+        if not isinstance(logs, list) or not logs:
+            return 0
+        # 최신순(역순) 반환 대비 시간 오름차순 정렬 후 평균단가 기준 실현손익 누적
+        ordered = sorted(logs, key=lambda r: str(r.get("timestamp", "")))
+        avg_cost: dict[str, list[float]] = {}  # code -> [total_qty, total_cost_usd]
+        realized_usd = 0.0
+        for row in ordered:
+            mode = str(row.get("mode", "")).upper()
+            if "US" not in mode:
+                continue
+            status = str(row.get("status", ""))
+            if "성공" not in status:
+                continue
+            code = str(row.get("code", "")).strip().upper()
+            action = str(row.get("action", "")).upper()
+            qty = int(row.get("qty", 0) or 0)
+            px_raw = str(row.get("price", "0")).replace("$", "").replace(",", "").strip()
+            try:
+                px = float(px_raw)
+            except Exception:
+                px = 0.0
+            if not code or qty <= 0 or px <= 0:
+                continue
+            if action == "BUY":
+                q_prev, c_prev = avg_cost.get(code, [0.0, 0.0])
+                avg_cost[code] = [q_prev + qty, c_prev + qty * px]
+            elif action in ("SELL", "PARTIAL_TAKE_PROFIT", "TRAILING_STOP", "STOP_LOSS", "EMERGENCY_STOP_LOSS"):
+                q_prev, c_prev = avg_cost.get(code, [0.0, 0.0])
+                if q_prev > 0:
+                    unit_cost = c_prev / q_prev
+                    realized_usd += (px - unit_cost) * qty
+                    rem_q = max(0.0, q_prev - qty)
+                    avg_cost[code] = [rem_q, unit_cost * rem_q]
+        return int(round(realized_usd * fx_rate))
+    except Exception:
+        return 0
+
+
 def record_daily_equity_snapshot(market: str = "KR", broker: KISVirtualBroker | None = None) -> dict | None:
     """
     일별 모의투자 계좌 스냅샷 기록 (날짜+시장 단위 1일 1행 자동 갱신 + 누적 최고점/MDD 계산 + GitHub 영구 저장)
+    - 통합증거금 계좌 구조에 맞춰 US 스냅샷 시 원화 예수금+미국 매입원가 이중 합산 및 익절 시 MDD 착시 원천 차단
     """
     try:
         if not is_kis_vts_configured():
@@ -274,6 +320,7 @@ def record_daily_equity_snapshot(market: str = "KR", broker: KISVirtualBroker | 
             return None
         kr_sum = kr_bal.get("summary") or {}
         cash_krw = int(kr_sum.get("cash_available", 0))
+        kr_total_eval = int(kr_sum.get("total_eval", 0))
 
         if mkt == "US":
             us_bal = b.get_us_account_balance("NASD")
@@ -281,12 +328,16 @@ def record_daily_equity_snapshot(market: str = "KR", broker: KISVirtualBroker | 
                 return None
             us_sum = us_bal.get("summary") or {}
             stock_eval_krw = int(us_sum.get("total_eval_krw", 0) or (float(us_sum.get("total_eval_usd", 0)) * 1400))
-            total_eval_krw = cash_krw + stock_eval_krw
+            us_purchase_krw = int(us_sum.get("purchase_total_krw", 0) or (float(us_sum.get("purchase_total_usd", 0)) * 1400))
             eval_profit_krw = int(us_sum.get("eval_profit_krw", 0) or (float(us_sum.get("eval_profit_usd", 0)) * 1400))
             eval_profit_rate = round(float(us_sum.get("eval_profit_rate", 0.0)), 2)
             holdings_cnt = len(us_bal.get("holdings") or [])
+            # 통합 순자산 = 국내 총평가(원화현금+국내주식) + 미국 평가손익 + 미국 실현손익(미정산 외화 보정)
+            us_realized_krw = _estimate_us_realized_profit_krw(1400.0)
+            total_eval_krw = kr_total_eval + eval_profit_krw + us_realized_krw
+            cash_krw = max(0, cash_krw - us_purchase_krw)
         else:
-            total_eval_krw = int(kr_sum.get("total_eval", 0))
+            total_eval_krw = kr_total_eval
             stock_eval_krw = int(kr_sum.get("stock_eval", 0))
             eval_profit_krw = int(kr_sum.get("eval_profit", 0))
             eval_profit_rate = round(float(kr_sum.get("eval_profit_rate", 0.0)), 2)

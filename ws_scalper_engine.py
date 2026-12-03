@@ -49,6 +49,71 @@ KST = timezone(timedelta(hours=9))
 KIS_VTS_WS_URL = "ws://ops.koreainvestment.com:31000"  # 모의투자 전용 WebSocket (실전 21000 차단)
 SECRETS_TOML_PATH = os.path.join(BASE_DIR, ".streamlit", "secrets.toml")
 LOG_OUT_PATH = os.path.join(BASE_DIR, "data", "ws_scalper.log")
+PID_FILE_PATH = os.path.join(BASE_DIR, "data", "ws_scalper.pid")
+HEARTBEAT_FILE_PATH = os.path.join(BASE_DIR, "data", "ws_scalper_heartbeat.json")
+
+
+def _is_pid_running(pid: int) -> bool:
+    """Windows/POSIX 공통 프로세스 생존 여부 확인"""
+    if pid <= 0:
+        return False
+    try:
+        if os.name == "nt":
+            import ctypes
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            handle = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+            if not handle:
+                return False
+            try:
+                exit_code = ctypes.c_ulong()
+                if ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                    return exit_code.value == 259  # STILL_ACTIVE
+                return True
+            finally:
+                ctypes.windll.kernel32.CloseHandle(handle)
+        os.kill(pid, 0)
+        return True
+    except Exception:
+        return False
+
+
+def _acquire_single_instance_lock() -> bool:
+    """중복 실행(이중 주문·접속키 충돌) 방지를 위한 단일 인스턴스 PID 잠금"""
+    try:
+        os.makedirs(os.path.dirname(PID_FILE_PATH), exist_ok=True)
+        if os.path.exists(PID_FILE_PATH):
+            try:
+                with open(PID_FILE_PATH, "r", encoding="utf-8") as f:
+                    old_pid = int(f.read().strip() or "0")
+                if old_pid and old_pid != os.getpid() and _is_pid_running(old_pid):
+                    _log(f"ℹ️ 이미 실행 중인 초단타 엔진(PID={old_pid})이 감지되어 중복 실행을 종료합니다.")
+                    return False
+            except Exception:
+                pass
+        with open(PID_FILE_PATH, "w", encoding="utf-8") as f:
+            f.write(str(os.getpid()))
+        return True
+    except Exception:
+        return True
+
+
+def _write_heartbeat(status: str, watching: list | None = None, tick_count: int = 0, note: str = ""):
+    """엔진 생존 상태(Heartbeat) JSON 갱신"""
+    try:
+        os.makedirs(os.path.dirname(HEARTBEAT_FILE_PATH), exist_ok=True)
+        payload = {
+            "pid": os.getpid(),
+            "status": status,
+            "watching_count": len(watching or []),
+            "watching_codes": list(watching or []),
+            "tick_count": int(tick_count),
+            "note": note,
+            "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST"),
+        }
+        with open(HEARTBEAT_FILE_PATH, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
 
 # 주요 NYSE 상장 종목 매핑 (KIS HDFSCNT0 TR_KEY 접두사 DNYS 판별용)
 NYSE_TICKERS = {
@@ -100,6 +165,8 @@ def load_local_secrets_to_env() -> Tuple[str, str, str]:
                     os.environ["KIS_VTS_APP_SECRET"] = str(kis["app_secret"]).strip()
                 if kis.get("account_no") and not os.environ.get("KIS_VTS_ACCOUNT_NO"):
                     os.environ["KIS_VTS_ACCOUNT_NO"] = str(kis["account_no"]).strip()
+                if kis.get("account_code") and not os.environ.get("KIS_VTS_ACCOUNT_CODE"):
+                    os.environ["KIS_VTS_ACCOUNT_CODE"] = str(kis["account_code"]).strip()
             tg = data.get("telegram", {})
             if isinstance(tg, dict):
                 if tg.get("bot_token") and not os.environ.get("TELEGRAM_BOT_TOKEN"):
@@ -564,29 +631,33 @@ class KISWebSocketScalper:
             _log("🧪 DRY-RUN 모드: 실시간 체결 감시 및 로그 기록만 수행 (실제 매도 주문 차단)")
 
         _last_offhours_log = 0.0
+        _backoff_sec = 5
         while True:
-            kr_open, us_open = get_active_market_window()
-            if not (kr_open or us_open or self.force_open):
-                if time.time() - _last_offhours_log >= 3600:
-                    _log("🌙 현재 정규장 외 시간입니다. 장 개장 시 자동 연결됩니다 (절전 대기 중).")
-                    _last_offhours_log = time.time()
-                await asyncio.sleep(60)
-                continue
-            _last_offhours_log = 0.0
-
-            cfg = load_autotrader_config()
-            if cfg.get("kill_switch", False):
-                _log("🛑 긴급 킬스위치 ON 상태 — 30초 대기 중...")
-                await asyncio.sleep(30)
-                continue
-
-            holdings = self.refresh_holdings(kr_open, us_open)
-            if not holdings:
-                _log("📭 현재 보유 중인 종목이 없습니다. 60초 후 잔고를 재확인합니다...")
-                await asyncio.sleep(60)
-                continue
-
             try:
+                kr_open, us_open = get_active_market_window()
+                if not (kr_open or us_open or self.force_open):
+                    _write_heartbeat("standby_offhours", [], self._tick_count, "정규장 외 절전 대기")
+                    if time.time() - _last_offhours_log >= 3600:
+                        _log("🌙 현재 정규장 외 시간입니다. 장 개장 시 자동 연결됩니다 (절전 대기 중).")
+                        _last_offhours_log = time.time()
+                    await asyncio.sleep(60)
+                    continue
+                _last_offhours_log = 0.0
+
+                cfg = load_autotrader_config()
+                if cfg.get("kill_switch", False):
+                    _write_heartbeat("paused_kill_switch", [], self._tick_count, "긴급 킬스위치 ON")
+                    _log("🛑 긴급 킬스위치 ON 상태 — 30초 대기 중...")
+                    await asyncio.sleep(30)
+                    continue
+
+                holdings = self.refresh_holdings(kr_open, us_open)
+                if not holdings:
+                    _write_heartbeat("standby_no_holdings", [], self._tick_count, "보유 종목 없음")
+                    _log("📭 현재 보유 중인 종목이 없습니다. 60초 후 잔고를 재확인합니다...")
+                    await asyncio.sleep(60)
+                    continue
+
                 approval_key = get_kis_ws_approval_key(app_key, app_secret)
                 _log(f"🔑 KIS VTS WebSocket 접속키 발급 완료 · 감시 종목 {len(holdings)}개: {list(holdings.keys())}")
                 self.subscribed_keys = set()
@@ -596,10 +667,18 @@ class KISWebSocketScalper:
                     ping_interval=None,  # KIS 자체 PINGPONG 프로토콜 사용
                     max_size=2**20,
                 ) as ws:
+                    _backoff_sec = 5  # 정상 연결 시 백오프 초기화
                     await self.sync_subscriptions(ws, approval_key)
+                    _write_heartbeat("connected", list(self.holdings_map.keys()), self._tick_count, "실시간 0.1초 감시 중")
                     last_sync = time.time()
+                    last_hb = time.time()
 
                     while True:
+                        # 60초마다 생존 Heartbeat 갱신
+                        if time.time() - last_hb >= 60:
+                            _write_heartbeat("connected", list(self.holdings_map.keys()), self._tick_count, "실시간 0.1초 감시 중")
+                            last_hb = time.time()
+
                         # 3분마다 잔고 & 설정 재동기화
                         if time.time() - last_sync >= 180:
                             kr_open, us_open = get_active_market_window()
@@ -609,6 +688,7 @@ class KISWebSocketScalper:
                             cfg = load_autotrader_config()
                             self.refresh_holdings(kr_open, us_open)
                             await self.sync_subscriptions(ws, approval_key)
+                            _write_heartbeat("connected", list(self.holdings_map.keys()), self._tick_count, "잔고·구독 재동기화 완료")
                             last_sync = time.time()
                             if not self.holdings_map:
                                 break
@@ -650,8 +730,10 @@ class KISWebSocketScalper:
                             self._last_hwm_save = time.time()
 
             except Exception as e:
-                _log(f"⚠️ WebSocket 연결 끊김/오류: {e} — 5초 후 자동 재접속합니다...")
-                await asyncio.sleep(5)
+                _write_heartbeat("reconnecting", list(self.holdings_map.keys()), self._tick_count, str(e)[:120])
+                _log(f"⚠️ WebSocket/네트워크 끊김·오류: {e} — {_backoff_sec}초 후 자동 재접속합니다...")
+                await asyncio.sleep(_backoff_sec)
+                _backoff_sec = min(60, _backoff_sec * 2)
 
 
 def run_self_test() -> int:
@@ -725,10 +807,14 @@ def main():
     if args.self_test:
         sys.exit(run_self_test())
 
+    if not _acquire_single_instance_lock():
+        sys.exit(0)
+
     engine = KISWebSocketScalper(dry_run=args.dry_run, force_open=args.force)
     try:
         asyncio.run(engine.run_forever())
     except KeyboardInterrupt:
+        _write_heartbeat("stopped", [], engine._tick_count, "사용자 종료")
         _log("🛑 사용자 요청으로 0.1초 WebSocket 엔진을 안전 종료합니다.")
 
 
