@@ -1,26 +1,21 @@
 {
-  "000500": {
-    "peak_rt": 0.36,
+  "APP": {
+    "peak_rt": 4.16,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "047310": {
-    "peak_rt": -2.87,
+  "PLTR": {
+    "peak_rt": 6.67,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "277810": {
-    "peak_rt": 2.6,
+  "RDDT": {
+    "peak_rt": 0.76,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "338840": {
-    "peak_rt": 3.12,
-    "partial_done": false,
-    "sl_strikes": 0
-  },
-  "469610": {
-    "peak_rt": -2.65,
+  "TSLA": {
+    "peak_rt": 5.45,
     "partial_done": false,
     "sl_strikes": 0
   }
