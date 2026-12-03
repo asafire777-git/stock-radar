@@ -851,11 +851,26 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
         _stale_hint = (
             f"<br/><span style='font-size:0.74rem; color:#F59E0B;'>🕒 {_stale_notice}</span>"
         ) if (kis_ready and _banner_ok and _stale_notice) else ""
+        from src.kis_broker import get_trading_mode
+        _cur_mode = get_trading_mode()
+        _is_live_ui = _cur_mode == "LIVE"
+        _banner_bg = "rgba(239,68,68,0.14)" if _is_live_ui else ("rgba(16,185,129,0.12)" if (kis_ready and _banner_ok) else "rgba(245,158,11,0.12)")
+        _banner_bd = "#EF4444" if _is_live_ui else ("#10B981" if (kis_ready and _banner_ok) else "#F59E0B")
+        _mode_title = (
+            f"🔴 <b>LIVE 실전투자 계좌 가동 중 (KIS REAL)</b> · 1종목 상한 {int(cfg.get('live_max_per_stock_krw', 500000)):,}원 / 1일 매수 한도 {int(cfg.get('live_daily_buy_cap_krw', 1000000)):,}원"
+            if _is_live_ui
+            else "🛡️ <b>모의투자 전용 안전 잠금 (KIS VTS ONLY)</b> · 실전 2중 스위치 대기 중 (실전 계좌 자동 차단)"
+        )
+        _conn_desc = (
+            ("🔴 한국투자증권 실전투자 계좌 실시간 연결 완료" if _is_live_ui else "🟢 한국투자증권 모의투자 계좌와 실시간 API 연결 완료")
+            if (kis_ready and _banner_ok)
+            else ("⚠️ KIS 연결 오류: " + _err_raw if kis_ready else "🟡 KIS API 키 미등록 상태 — 지금 바로 Dry-Run 시뮬레이션 테스트 가능!")
+        )
         st.html(f"""
-        <div style="background:{'rgba(16,185,129,0.12)' if (kis_ready and _banner_ok) else 'rgba(245,158,11,0.12)'}; border:1.5px solid {'#10B981' if (kis_ready and _banner_ok) else '#F59E0B'}; border-radius:12px; padding:12px 16px; font-size:0.84rem; color:{text_primary};">
-            🛡️ <b>모의투자 전용 안전 잠금 (KIS VTS ONLY)</b> · 실전 계좌 호출이 코드 레벨에서 차단되어 있습니다.<br/>
+        <div style="background:{_banner_bg}; border:1.5px solid {_banner_bd}; border-radius:12px; padding:12px 16px; font-size:0.84rem; color:{text_primary};">
+            {_mode_title}<br/>
             <span style="font-size:0.78rem; color:{text_secondary};">
-                {'🟢 한국투자증권 모의투자 계좌와 실시간 API 연결 완료' if (kis_ready and _banner_ok) else ('⚠️ KIS 연결 오류: ' + _err_raw if kis_ready else '🟡 KIS 모의투자 API 키([kis_vts]) 미등록 상태 — 지금 바로 Dry-Run 시뮬레이션 테스트 가능!')}
+                {_conn_desc}
             </span>{_stale_hint}{_delay_hint}
         </div>
         """)

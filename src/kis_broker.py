@@ -15,20 +15,73 @@ KST = timezone(timedelta(hours=9))
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 TOKEN_CACHE_FILE = os.path.join(DATA_DIR, "kis_vts_token.json")
+LIVE_TOKEN_CACHE_FILE = os.path.join(DATA_DIR, "kis_live_token.json")
 
-# 🛡️ 모의투자 전용 도메인 강제 고정 (Phase 1 안전 잠금)
+# 🛡️ VTS(모의투자) / LIVE(실전투자) 이중 안전 스위치 도메인 및 TR 매핑
+# 기본값은 항상 VTS(모의투자)이며, TRADING_MODE=LIVE + KIS_LIVE_ARMED=YES 2중 잠금 해제 시에만 LIVE 활성화
 KIS_VTS_BASE_URL = "https://openapivts.koreainvestment.com:29443"
+KIS_LIVE_BASE_URL = "https://openapi.koreainvestment.com:9443"
+KIS_VTS_WS_URL = "ws://ops.koreainvestment.com:31000"
+KIS_LIVE_WS_URL = "ws://ops.koreainvestment.com:21000"
+
+KIS_TR_IDS = {
+    "VTS": {
+        "kr_balance": "VTTC8434R",
+        "kr_buy": "VTTC0802U",
+        "kr_sell": "VTTC0801U",
+        "us_balance": "VTTS3012R",
+        "us_balance_fallback": "VTRP6504R",
+        "us_buy": "VTTT1002U",
+        "us_sell": "VTTT1001U",
+        "us_unfilled": "VTTS3018R",
+        "us_cancel": "VTTT1004U",
+    },
+    "LIVE": {
+        "kr_balance": "TTTC8434R",
+        "kr_buy": "TTTC0802U",
+        "kr_sell": "TTTC0801U",
+        "us_balance": "TTTS3012R",
+        "us_balance_fallback": "CTRP6504R",
+        "us_buy": "TTTT1002U",
+        "us_sell": "TTTT1006U",
+        "us_unfilled": "TTTS3018R",
+        "us_cancel": "TTTT1004U",
+    },
+}
 _LAST_CALL_TS = 0.0
 
 
 def _throttle(min_interval: float = 0.55):
-    """KIS 모의투자 초당 호출 제한(TPS) 준수용 쓰로틀링"""
+    """KIS API 초당 호출 제한(TPS) 준수용 쓰로틀링"""
     global _LAST_CALL_TS
     now = time.time()
     wait = min_interval - (now - _LAST_CALL_TS)
     if wait > 0:
         time.sleep(wait)
     _LAST_CALL_TS = time.time()
+
+
+def get_trading_mode() -> str:
+    """
+    현재 활성 매매 모드 반환 ('VTS' 또는 'LIVE').
+    2중 안전 잠금: TRADING_MODE=LIVE (또는 [kis_live].enabled=true) AND KIS_LIVE_ARMED=YES (또는 [kis_live].armed='YES')
+    두 조건이 모두 충족될 때만 'LIVE'를 반환하며, 그 외 모든 경우 'VTS'(모의투자)로 강제 고정.
+    """
+    env_mode = os.environ.get("TRADING_MODE", "").strip().upper()
+    env_armed = os.environ.get("KIS_LIVE_ARMED", "").strip().upper()
+    if env_mode == "LIVE" and env_armed == "YES":
+        return "LIVE"
+    try:
+        import streamlit as st
+        if hasattr(st, "secrets") and "kis_live" in st.secrets:
+            sec = st.secrets["kis_live"]
+            enabled = bool(sec.get("enabled", False))
+            armed = str(sec.get("armed", "")).strip().upper() == "YES"
+            if enabled and armed:
+                return "LIVE"
+    except Exception:
+        pass
+    return "VTS"
 
 
 def get_kis_vts_credentials() -> dict:
@@ -57,19 +110,62 @@ def get_kis_vts_credentials() -> dict:
     return creds
 
 
+def get_kis_live_credentials() -> dict:
+    """
+    Streamlit Secrets([kis_live]) 또는 환경변수(KIS_LIVE_*)에서 한국투자증권 실전투자 키 로드
+    (모의투자 키와 완벽히 분리되어 오작동 차단)
+    """
+    creds = {"app_key": "", "app_secret": "", "account_no": "", "account_code": "01"}
+    try:
+        import streamlit as st
+        if hasattr(st, "secrets") and "kis_live" in st.secrets:
+            sec = st.secrets["kis_live"]
+            creds["app_key"] = str(sec.get("app_key", "")).strip()
+            creds["app_secret"] = str(sec.get("app_secret", "")).strip()
+            creds["account_no"] = str(sec.get("account_no", "")).strip().replace("-", "")[:8]
+            creds["account_code"] = str(sec.get("account_code", "01")).strip()[:2] or "01"
+    except Exception:
+        pass
+
+    if not creds["app_key"]:
+        creds["app_key"] = os.environ.get("KIS_LIVE_APP_KEY", "").strip()
+        creds["app_secret"] = os.environ.get("KIS_LIVE_APP_SECRET", "").strip()
+        creds["account_no"] = os.environ.get("KIS_LIVE_ACCOUNT_NO", "").strip().replace("-", "")[:8]
+        creds["account_code"] = os.environ.get("KIS_LIVE_ACCOUNT_CODE", "01").strip()[:2] or "01"
+
+    return creds
+
+
+def get_kis_credentials(mode: str | None = None) -> dict:
+    m = (mode or get_trading_mode()).upper()
+    return get_kis_live_credentials() if m == "LIVE" else get_kis_vts_credentials()
+
+
+def is_kis_live_configured() -> bool:
+    c = get_kis_live_credentials()
+    return bool(c["app_key"] and c["app_secret"] and len(c["account_no"]) == 8)
+
+
 def is_kis_vts_configured() -> bool:
-    c = get_kis_vts_credentials()
+    c = get_kis_credentials()
     return bool(c["app_key"] and c["app_secret"] and len(c["account_no"]) == 8)
 
 
 class KISVirtualBroker:
-    """한국투자증권 모의투자(VTS) 전용 REST API 클라이언트"""
+    """한국투자증권 Open API REST 클라이언트 (기본 VTS 모의투자 잠금 · 2중 해제 시 LIVE 실전 분기)"""
 
-    def __init__(self):
-        self.base_url = KIS_VTS_BASE_URL
-        self.creds = get_kis_vts_credentials()
+    def __init__(self, mode: str | None = None):
+        resolved = (mode or get_trading_mode()).upper()
+        self.mode = "LIVE" if resolved == "LIVE" else "VTS"
+        self.is_live = self.mode == "LIVE"
+        self.base_url = KIS_LIVE_BASE_URL if self.is_live else KIS_VTS_BASE_URL
+        self.token_cache_file = LIVE_TOKEN_CACHE_FILE if self.is_live else TOKEN_CACHE_FILE
+        self.creds = get_kis_credentials(self.mode)
         self._access_token = None
         self._token_expires_at = 0.0
+
+    def _tr(self, key: str) -> str:
+        return KIS_TR_IDS[self.mode][key]
 
     @property
     def is_ready(self) -> bool:
@@ -84,8 +180,8 @@ class KISVirtualBroker:
         if self._access_token and now < self._token_expires_at:
             return self._access_token
         try:
-            if os.path.exists(TOKEN_CACHE_FILE):
-                with open(TOKEN_CACHE_FILE, "r", encoding="utf-8") as f:
+            if os.path.exists(self.token_cache_file):
+                with open(self.token_cache_file, "r", encoding="utf-8") as f:
                     d = json.load(f)
                 if (
                     d.get("app_key_prefix") == self.creds["app_key"][:8]
@@ -126,7 +222,7 @@ class KISVirtualBroker:
                 self._token_expires_at = expires_at
                 try:
                     os.makedirs(DATA_DIR, exist_ok=True)
-                    with open(TOKEN_CACHE_FILE, "w", encoding="utf-8") as f:
+                    with open(self.token_cache_file, "w", encoding="utf-8") as f:
                         json.dump(
                             {
                                 "app_key_prefix": self.creds["app_key"][:8],
@@ -196,7 +292,8 @@ class KISVirtualBroker:
             "CTX_AREA_FK100": "",
             "CTX_AREA_NK100": "",
         }
-        kr_cache_path = os.path.join(DATA_DIR, "kis_kr_last_balance.json")
+        kr_cache_name = "kis_live_kr_last_balance.json" if self.is_live else "kis_kr_last_balance.json"
+        kr_cache_path = os.path.join(DATA_DIR, kr_cache_name)
 
         def _load_kr_cached_fallback(err_msg: str):
             try:
@@ -217,7 +314,7 @@ class KISVirtualBroker:
             return {"ok": False, "error": err_msg, "summary": {}, "holdings": []}
 
         try:
-            resp = requests.get(url, headers=self._headers("VTTC8434R", token), params=params, timeout=10)
+            resp = requests.get(url, headers=self._headers(self._tr("kr_balance"), token), params=params, timeout=10)
             data = resp.json()
             if resp.status_code != 200 or data.get("rt_cd") != "0":
                 return _load_kr_cached_fallback(f"잔고 조회 오류: {data.get('msg1', resp.text[:100])}")
@@ -290,7 +387,7 @@ class KISVirtualBroker:
         if not token:
             return {"ok": False, "error": msg}
 
-        tr_id = "VTTC0802U" if side.upper() == "BUY" else "VTTC0801U"
+        tr_id = self._tr("kr_buy") if side.upper() == "BUY" else self._tr("kr_sell")
         body = {
             "CANO": self.creds["account_no"],
             "ACNT_PRDT_CD": self.creds["account_code"],
@@ -347,7 +444,7 @@ class KISVirtualBroker:
             data = {}
             for _attempt in range(2):
                 _throttle(0.8)
-                resp = requests.get(url, headers=self._headers("VTTS3012R", token), params=params, timeout=10)
+                resp = requests.get(url, headers=self._headers(self._tr("us_balance"), token), params=params, timeout=10)
                 data = resp.json()
                 if resp.status_code == 200 and data.get("rt_cd") == "0":
                     break
@@ -368,7 +465,7 @@ class KISVirtualBroker:
                     "INQR_DVSN_CD": "00",
                 }
                 _throttle(0.8)
-                fb_resp = requests.get(fb_url, headers=self._headers("VTRP6504R", token), params=fb_params, timeout=10)
+                fb_resp = requests.get(fb_url, headers=self._headers(self._tr("us_balance_fallback"), token), params=fb_params, timeout=10)
                 fb_data = fb_resp.json()
                 if fb_resp.status_code == 200 and fb_data.get("rt_cd") == "0":
                     def _fnum(*vals):
@@ -387,7 +484,7 @@ class KISVirtualBroker:
                     if not out1_rows:
                         fb_params2 = dict(fb_params, INQR_DVSN_CD="01")
                         _throttle(0.6)
-                        fb_resp2 = requests.get(fb_url, headers=self._headers("VTRP6504R", token), params=fb_params2, timeout=10)
+                        fb_resp2 = requests.get(fb_url, headers=self._headers(self._tr("us_balance_fallback"), token), params=fb_params2, timeout=10)
                         if fb_resp2.status_code == 200 and fb_resp2.json().get("rt_cd") == "0":
                             out1_rows = fb_resp2.json().get("output1") or []
 
@@ -506,7 +603,8 @@ class KISVirtualBroker:
                     # 주말/MCI 점검 시에도 직전 정상 잔고를 보존하기 위해 스냅샷 캐싱
                     try:
                         os.makedirs(DATA_DIR, exist_ok=True)
-                        with open(os.path.join(DATA_DIR, "kis_us_last_balance.json"), "w", encoding="utf-8") as cf:
+                        us_cache_name = "kis_live_us_last_balance.json" if self.is_live else "kis_us_last_balance.json"
+                        with open(os.path.join(DATA_DIR, us_cache_name), "w", encoding="utf-8") as cf:
                             json.dump({**res_payload, "cached_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M")}, cf, ensure_ascii=False, indent=2)
                     except Exception:
                         pass
@@ -514,7 +612,8 @@ class KISVirtualBroker:
                 mc = data.get("msg_cd") or fb_data.get("msg_cd") or resp.status_code
                 m1 = data.get("msg1") or fb_data.get("msg1") or resp.text[:100]
                 # 주말·점검 중 KIS MCI 오류([OPSQ0008] 등) 시 마지막 정상 잔고 스냅샷 자동 표시
-                cache_fp = os.path.join(DATA_DIR, "kis_us_last_balance.json")
+                us_cache_name = "kis_live_us_last_balance.json" if self.is_live else "kis_us_last_balance.json"
+                cache_fp = os.path.join(DATA_DIR, us_cache_name)
                 if os.path.exists(cache_fp):
                     try:
                         with open(cache_fp, "r", encoding="utf-8") as cf:
@@ -572,7 +671,8 @@ class KISVirtualBroker:
             res_payload = {"ok": True, "error": "", "summary": summary, "holdings": holdings}
             try:
                 os.makedirs(DATA_DIR, exist_ok=True)
-                with open(os.path.join(DATA_DIR, "kis_us_last_balance.json"), "w", encoding="utf-8") as cf:
+                us_cache_name = "kis_live_us_last_balance.json" if self.is_live else "kis_us_last_balance.json"
+                with open(os.path.join(DATA_DIR, us_cache_name), "w", encoding="utf-8") as cf:
                     json.dump({**res_payload, "cached_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M")}, cf, ensure_ascii=False, indent=2)
             except Exception:
                 pass
@@ -594,7 +694,7 @@ class KISVirtualBroker:
         if not token:
             return {"ok": False, "error": msg}
 
-        tr_id = "VTTT1002U" if side.upper() == "BUY" else "VTTT1001U"
+        tr_id = self._tr("us_buy") if side.upper() == "BUY" else self._tr("us_sell")
         excg = self._normalize_us_exchange(market)
         body = {
             "CANO": self.creds["account_no"],
@@ -641,7 +741,7 @@ class KISVirtualBroker:
                 "CTX_AREA_NK200": "",
             }
             try:
-                r = requests.get(url, headers=self._headers("VTTS3018R", token), params=params, timeout=8)
+                r = requests.get(url, headers=self._headers(self._tr("us_unfilled"), token), params=params, timeout=8)
                 d = r.json()
                 if r.status_code != 200 or d.get("rt_cd") != "0":
                     continue
@@ -682,7 +782,7 @@ class KISVirtualBroker:
         _throttle(0.6)
         url = f"{self.base_url}/uapi/overseas-stock/v1/trading/order-rvsecncl"
         try:
-            r = requests.post(url, headers=self._headers("VTTT1004U", token, hk), json=body, timeout=8)
+            r = requests.post(url, headers=self._headers(self._tr("us_cancel"), token, hk), json=body, timeout=8)
             d = r.json()
             if r.status_code == 200 and d.get("rt_cd") == "0":
                 return {"ok": True, "msg": d.get("msg1", "미체결 취소 완료")}

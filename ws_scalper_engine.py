@@ -43,10 +43,22 @@ from src.auto_trader import (
     save_hwm_state,
     send_telegram_alert,
 )
-from src.kis_broker import KIS_VTS_BASE_URL, KISVirtualBroker
+from src.kis_broker import (
+    KIS_LIVE_BASE_URL,
+    KIS_LIVE_WS_URL,
+    KIS_VTS_BASE_URL,
+    KIS_VTS_WS_URL,
+    KISVirtualBroker,
+    get_trading_mode,
+)
 
 KST = timezone(timedelta(hours=9))
-KIS_VTS_WS_URL = "ws://ops.koreainvestment.com:31000"  # 모의투자 전용 WebSocket (실전 21000 차단)
+# 기본값은 VTS(모의투자 31000) · TRADING_MODE=LIVE + KIS_LIVE_ARMED=YES 2중 해제 시에만 LIVE(21000) 분기
+def get_active_ws_endpoints() -> Tuple[str, str, str]:
+    mode = get_trading_mode()
+    if mode == "LIVE":
+        return "LIVE", KIS_LIVE_BASE_URL, KIS_LIVE_WS_URL
+    return "VTS", KIS_VTS_BASE_URL, KIS_VTS_WS_URL
 SECRETS_TOML_PATH = os.path.join(BASE_DIR, ".streamlit", "secrets.toml")
 LOG_OUT_PATH = os.path.join(BASE_DIR, "data", "ws_scalper.log")
 PID_FILE_PATH = os.path.join(BASE_DIR, "data", "ws_scalper.pid")
@@ -187,9 +199,10 @@ def load_local_secrets_to_env() -> Tuple[str, str, str]:
     )
 
 
-def get_kis_ws_approval_key(app_key: str, app_secret: str) -> str:
-    """한국투자증권 모의투자 WebSocket 접속키(approval_key) 발급"""
-    url = f"{KIS_VTS_BASE_URL}/oauth2/Approval"
+def get_kis_ws_approval_key(app_key: str, app_secret: str, base_url: Optional[str] = None) -> str:
+    """한국투자증권 WebSocket 접속키(approval_key) 발급 (VTS/LIVE 자동 분기)"""
+    _, active_base, _ = get_active_ws_endpoints()
+    url = f"{base_url or active_base}/oauth2/Approval"
     payload = {
         "grant_type": "client_credentials",
         "appkey": app_key,
@@ -658,12 +671,13 @@ class KISWebSocketScalper:
                     await asyncio.sleep(60)
                     continue
 
-                approval_key = get_kis_ws_approval_key(app_key, app_secret)
-                _log(f"🔑 KIS VTS WebSocket 접속키 발급 완료 · 감시 종목 {len(holdings)}개: {list(holdings.keys())}")
+                mode_lbl, active_base, active_ws = get_active_ws_endpoints()
+                approval_key = get_kis_ws_approval_key(app_key, app_secret, base_url=active_base)
+                _log(f"🔑 KIS {mode_lbl} WebSocket 접속키 발급 완료 · 감시 종목 {len(holdings)}개: {list(holdings.keys())}")
                 self.subscribed_keys = set()
 
                 async with websockets.connect(
-                    KIS_VTS_WS_URL,
+                    active_ws,
                     ping_interval=None,  # KIS 자체 PINGPONG 프로토콜 사용
                     max_size=2**20,
                 ) as ws:

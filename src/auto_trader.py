@@ -42,6 +42,8 @@ DEFAULT_AUTOTRADER_CONFIG = {
     "min_cash_reserve_pct": 20.0,      # 예수금 보호 가드레일: 전체 순자산 대비 최소 비상현금 유지 비율 (%)
     "kr_budget_cap_krw": 5000000,      # 국내주식 최대 누적 투입 상한 (원)
     "us_budget_cap_krw": 5000000,      # 미국주식 최대 누적 투입 상한 (원)
+    "live_daily_buy_cap_krw": 1000000, # 실전(LIVE) 1일 최대 신규 매수 합계 하드캡 (원)
+    "live_max_per_stock_krw": 500000,  # 실전(LIVE) 1종목당 최대 주문 상한 하드캡 (원)
 }
 
 
@@ -82,29 +84,84 @@ def save_hwm_state(state: dict):
 
 
 def send_telegram_alert(message: str) -> bool:
-    """텔레그램 봇 실시간 체결·손절 알림 발송 (미설정 시 조용히 스킵)"""
-    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-    if not token or not chat_id:
+    """
+    다채널 실시간 체결·손절 알림 발송기 (미설정 채널은 조용히 스킵)
+    지원 채널:
+      1) Telegram Bot (TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID 또는 [telegram])
+      2) Discord Webhook (DISCORD_WEBHOOK_URL 또는 [alerts].discord_webhook)
+      3) Slack Webhook (SLACK_WEBHOOK_URL 또는 [alerts].slack_webhook)
+      4) ntfy.sh 모바일 푸시 (NTFY_TOPIC 또는 [alerts].ntfy_topic)
+    """
+    import re
+    import requests
+
+    sent_any = False
+    plain_text = re.sub(r"<[^>]+>", "", str(message or "")).strip()
+
+    def _get_sec(section: str, key: str, env_key: str) -> str:
+        val = os.environ.get(env_key, "").strip()
+        if val:
+            return val
         try:
             import streamlit as st
-            if hasattr(st, "secrets") and "telegram" in st.secrets:
-                token = str(st.secrets["telegram"].get("bot_token", "")).strip()
-                chat_id = str(st.secrets["telegram"].get("chat_id", "")).strip()
+            if hasattr(st, "secrets") and section in st.secrets:
+                return str(st.secrets[section].get(key, "")).strip()
         except Exception:
             pass
-    if not token or not chat_id:
-        return False
-    try:
-        import requests
-        resp = requests.post(
-            f"https://api.telegram.org/bot{token}/sendMessage",
-            json={"chat_id": chat_id, "text": message, "parse_mode": "HTML"},
-            timeout=6,
-        )
-        return resp.status_code == 200
-    except Exception:
-        return False
+        return ""
+
+    # 1) Telegram
+    tg_token = _get_sec("telegram", "bot_token", "TELEGRAM_BOT_TOKEN")
+    tg_chat = _get_sec("telegram", "chat_id", "TELEGRAM_CHAT_ID")
+    if tg_token and tg_chat:
+        try:
+            r = requests.post(
+                f"https://api.telegram.org/bot{tg_token}/sendMessage",
+                json={"chat_id": tg_chat, "text": message, "parse_mode": "HTML"},
+                timeout=6,
+            )
+            if r.status_code == 200:
+                sent_any = True
+        except Exception:
+            pass
+
+    # 2) Discord Webhook
+    discord_url = _get_sec("alerts", "discord_webhook", "DISCORD_WEBHOOK_URL")
+    if discord_url:
+        try:
+            r = requests.post(discord_url, json={"content": plain_text[:1950]}, timeout=6)
+            if r.status_code in (200, 204):
+                sent_any = True
+        except Exception:
+            pass
+
+    # 3) Slack Webhook
+    slack_url = _get_sec("alerts", "slack_webhook", "SLACK_WEBHOOK_URL")
+    if slack_url:
+        try:
+            r = requests.post(slack_url, json={"text": plain_text[:3000]}, timeout=6)
+            if r.status_code == 200:
+                sent_any = True
+        except Exception:
+            pass
+
+    # 4) ntfy.sh 모바일 푸시 (계정/API키 없이 앱에서 토픽만 구독)
+    ntfy_topic = _get_sec("alerts", "ntfy_topic", "NTFY_TOPIC")
+    if ntfy_topic:
+        try:
+            ntfy_url = ntfy_topic if ntfy_topic.startswith("http") else f"https://ntfy.sh/{ntfy_topic}"
+            r = requests.post(
+                ntfy_url,
+                data=plain_text.encode("utf-8"),
+                headers={"Title": "N-Stock AutoTrader Alert"},
+                timeout=6,
+            )
+            if r.status_code == 200:
+                sent_any = True
+        except Exception:
+            pass
+
+    return sent_any
 
 
 def load_autotrader_config() -> dict:
@@ -648,6 +705,33 @@ def _apply_regime_and_committee(
     return approved, committee_blocked, regime
 
 
+def _get_today_buy_spent_krw() -> int:
+    """오늘(KST) 이미 체결된 신규 매수 누적 금액(원) 계산 — 실전 1일 매수 하드캡 검사용"""
+    try:
+        today_prefix = datetime.now(KST).strftime("%Y-%m-%d")
+        logs = load_trade_logs()
+        spent = 0
+        for row in logs:
+            if not str(row.get("timestamp", "")).startswith(today_prefix):
+                continue
+            if str(row.get("action", "")).upper() != "BUY":
+                continue
+            if "성공" not in str(row.get("status", "")):
+                continue
+            qty = int(row.get("qty", 0) or 0)
+            px_str = str(row.get("price", "0")).strip()
+            is_usd = "$" in px_str or "US" in str(row.get("mode", "")).upper()
+            try:
+                px = float(px_str.replace("$", "").replace(",", "").replace("원", "").strip())
+            except Exception:
+                px = 0.0
+            if qty > 0 and px > 0:
+                spent += int(round(qty * px * (1400.0 if is_usd else 1.0)))
+        return spent
+    except Exception:
+        return 0
+
+
 def _apply_cash_and_budget_guardrail(
     buys: list,
     cfg: dict,
@@ -657,15 +741,22 @@ def _apply_cash_and_budget_guardrail(
     market_invested_krw: int,
 ) -> tuple[list, str]:
     """
-    실전투자 대비 예수금 보호 & 시장별 예산 상한(Cap) 가드레일:
+    실전투자 대비 예수금 보호 & 시장별 예산 상한(Cap) + LIVE 전용 3중 하드캡 가드레일:
     1) 전체 순자산의 min_cash_reserve_pct(%)는 비상 현금으로 잠금
     2) 국내/미국 각각 kr_budget_cap_krw / us_budget_cap_krw 상한 초과 매수 차단
+    3) LIVE 모드 활성 시 1종목당 상한(live_max_per_stock_krw) 및 1일 누적 매수 상한(live_daily_buy_cap_krw) 강제 적용
     """
     if not buys or total_equity_krw <= 0:
         return buys, ""
+    from src.kis_broker import get_trading_mode
+    is_live_mode = get_trading_mode() == "LIVE"
     reserve_pct = max(0.0, min(80.0, float(cfg.get("min_cash_reserve_pct", 20.0))))
     min_cash_floor = int(total_equity_krw * (reserve_pct / 100.0))
     cap_krw = int(cfg.get("us_budget_cap_krw", 5000000) if is_us else cfg.get("kr_budget_cap_krw", 5000000))
+    live_per_stock_cap = int(cfg.get("live_max_per_stock_krw", 500000))
+    live_daily_cap = int(cfg.get("live_daily_buy_cap_krw", 1000000))
+    today_spent = _get_today_buy_spent_krw() if is_live_mode else 0
+    remaining_daily_live = max(0, live_daily_cap - today_spent) if is_live_mode else 10**12
 
     spendable_cash = max(0, int(cash_available_krw) - min_cash_floor)
     remaining_cap = max(0, cap_krw - int(market_invested_krw))
@@ -675,6 +766,12 @@ def _apply_cash_and_budget_guardrail(
     for b in buys:
         est_krw = int(round(float(b.get("limit_price_usd", 0)) * int(b.get("qty", 0)) * 1400.0)) if is_us else int(float(b.get("price", 0)) * int(b.get("qty", 0)))
         if est_krw <= 0:
+            continue
+        if is_live_mode and live_per_stock_cap > 0 and est_krw > live_per_stock_cap:
+            block_note = f"🔴 LIVE 안전장치: 1종목 주문 상한({live_per_stock_cap:,}원) 초과 차단 ({est_krw:,}원)"
+            continue
+        if is_live_mode and live_daily_cap > 0 and est_krw > remaining_daily_live:
+            block_note = f"🔴 LIVE 안전장치: 1일 최대 신규매수 한도({live_daily_cap:,}원) 도달 — 추가 매수 차단"
             continue
         if est_krw > spendable_cash:
             block_note = f"예수금 보호 가드레일 작동 (최소 비상현금 {reserve_pct:.0f}% = {min_cash_floor:,}원 유지)"
@@ -686,6 +783,7 @@ def _apply_cash_and_budget_guardrail(
         allowed_buys.append(b)
         spendable_cash -= est_krw
         remaining_cap -= est_krw
+        remaining_daily_live -= est_krw
 
     return allowed_buys, block_note
 
