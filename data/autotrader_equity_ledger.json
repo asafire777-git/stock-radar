@@ -89,5 +89,18 @@
     "peak_equity_krw": 10543064,
     "mdd_pct": -0.99,
     "updated_at": "2026-12-03 23:41 KST"
+  },
+  {
+    "date": "2026-12-04",
+    "market": "US",
+    "total_eval_krw": 10438612,
+    "cash_krw": 1673797,
+    "stock_eval_krw": 2933980,
+    "eval_profit_krw": 121520,
+    "eval_profit_rate": 4.32,
+    "holdings_count": 4,
+    "peak_equity_krw": 10543064,
+    "mdd_pct": -0.99,
+    "updated_at": "2026-12-04 00:12 KST"
   }
 ]
