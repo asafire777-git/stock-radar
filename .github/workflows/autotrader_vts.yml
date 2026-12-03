@@ -38,6 +38,9 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           # 기본값은 안전을 위해 Dry-Run. GitHub Secrets에 AUTOTRADER_LIVE_VTS=true 설정 시 실제 모의주문 실행
           AUTOTRADER_LIVE_VTS: ${{ secrets.AUTOTRADER_LIVE_VTS }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

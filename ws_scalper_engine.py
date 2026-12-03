@@ -185,6 +185,14 @@ def load_local_secrets_to_env() -> Tuple[str, str, str]:
                     os.environ["TELEGRAM_BOT_TOKEN"] = str(tg["bot_token"]).strip()
                 if tg.get("chat_id") and not os.environ.get("TELEGRAM_CHAT_ID"):
                     os.environ["TELEGRAM_CHAT_ID"] = str(tg["chat_id"]).strip()
+            alerts = data.get("alerts", {})
+            if isinstance(alerts, dict):
+                if alerts.get("discord_webhook") and not os.environ.get("DISCORD_WEBHOOK_URL"):
+                    os.environ["DISCORD_WEBHOOK_URL"] = str(alerts["discord_webhook"]).strip()
+                if alerts.get("slack_webhook") and not os.environ.get("SLACK_WEBHOOK_URL"):
+                    os.environ["SLACK_WEBHOOK_URL"] = str(alerts["slack_webhook"]).strip()
+                if alerts.get("ntfy_topic") and not os.environ.get("NTFY_TOPIC"):
+                    os.environ["NTFY_TOPIC"] = str(alerts["ntfy_topic"]).strip()
             gh = data.get("github", {})
             if isinstance(gh, dict):
                 if gh.get("token") and not os.environ.get("GITHUB_PAT"):
