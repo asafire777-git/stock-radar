@@ -310,5 +310,17 @@
     "status": "성공",
     "order_no": "0000015988",
     "timestamp": "2026-12-04 10:21:57"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "092870",
+    "name": "엑시콘",
+    "qty": 9,
+    "price": 71400,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000016686",
+    "timestamp": "2026-12-04 10:31:57"
   }
 ]
