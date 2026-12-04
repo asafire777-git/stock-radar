@@ -118,14 +118,26 @@ def scan_krx_candidates_headless() -> list:
 def format_alert_message(market: str, res: dict) -> str:
     from src.kis_broker import get_trading_mode
     if res.get("dry_run"):
-        mode_lbl = "🧪 시뮬레이션(Dry-Run)"
+        mode_lbl = "🧪 시뮬레이션"
     elif get_trading_mode() == "LIVE":
-        mode_lbl = "🔴 KIS 실전투자(LIVE) 체결"
+        mode_lbl = "🔴 실전 LIVE"
     else:
-        mode_lbl = "🛡️ KIS 모의투자(VTS) 체결"
-    mkt_lbl = "🇺🇸 미국주식" if market == "US" else "🇰🇷 국내주식"
+        mode_lbl = "🛡️ 모의 VTS"
+    mkt_lbl = "🇺🇸 미국" if market == "US" else "🇰🇷 국내"
+
+    has_buys = bool(res.get("buys"))
+    has_sells = bool(res.get("sells"))
+    if has_buys and has_sells:
+        top_tag = "🟢🔴 [매수·매도]"
+    elif has_buys:
+        top_tag = "🟢 [매수]"
+    elif has_sells:
+        top_tag = "🔴 [매도]"
+    else:
+        top_tag = "📢 [주요알림]"
+
     reg = res.get("regime") or {}
-    lines = [f"<b>[N-Stock 3자 AI 무인 자동매매] {mkt_lbl} ({mode_lbl})</b>"]
+    lines = [f"<b>{top_tag} {mkt_lbl} · {mode_lbl}</b>"]
     if reg:
         lines.append(f"🌦️ <b>시장 국면</b>: {reg.get('label', '')} (VIX {reg.get('vix', '-')})")
     kr_idx = res.get("kr_indices") or {}

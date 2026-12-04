@@ -615,9 +615,10 @@ class KISWebSocketScalper:
             save_hwm_state(self.evaluator.hwm_state)
 
             mode_tag = "🔴 실전 LIVE" if get_trading_mode() == "LIVE" else "🛡️ 모의 VTS"
+            mkt_lbl = "🇺🇸 미국" if market == "US" else "🇰🇷 국내"
             send_telegram_alert(
-                f"⚡ <b>[N-Stock 0.1초 초단타 청산 · {mode_tag}]</b>\n"
-                f"• 종목: <b>{name} ({code})</b> [{market}]\n"
+                f"🔴 <b>[매도 · 0.1초 청산] {mkt_lbl} · {mode_tag}</b>\n"
+                f"• 종목: <b>{name} ({code})</b>\n"
                 f"• 수량/가격: {qty}주 / {'$' + f'{price:.2f}' if market == 'US' else f'{int(price):,}원'}\n"
                 f"• 사유: {reason}\n"
                 f"• 결과: {status_txt} (주문번호: {ord_no})"

@@ -47,6 +47,8 @@ DEFAULT_AUTOTRADER_CONFIG = {
     "enable_kr_index_brake": True,     # 국내 지수 실시간 급락 브레이크 활성화
     "kr_kospi_brake_pct": -1.5,        # 코스피 실시간 등락률 -1.5% 이하 시 국내 신규 매수 차단
     "kr_kosdaq_brake_pct": -2.0,       # 코스닥 실시간 등락률 -2.0% 이하 시 국내 신규 매수 차단
+    "max_daily_stop_losses": 2,        # 당일 손절 누적 횟수 도달 시 금일 장 마감까지 신규 매수 영구 잠금
+    "max_buys_per_cycle": 1,           # 1회(10분) 사이클당 최대 신규 매수 종목 수 (시간 분산 진입)
 }
 
 
@@ -833,6 +835,70 @@ def _check_kr_intraday_crash_brake(cfg: dict) -> tuple[bool, str, dict]:
     return False, "", idx
 
 
+def _count_today_stop_losses(market: str = "KR") -> int:
+    """오늘(KST) 해당 시장에서 체결된 손절 횟수 집계"""
+    try:
+        today_prefix = datetime.now(KST).strftime("%Y-%m-%d")
+        mkt = str(market or "KR").upper()
+        logs = load_trade_logs()
+        cnt = 0
+        for row in logs:
+            if not str(row.get("timestamp", "")).startswith(today_prefix):
+                continue
+            if "성공" not in str(row.get("status", "")):
+                continue
+            mode_u = str(row.get("mode", "")).upper()
+            row_is_us = "US" in mode_u
+            if (mkt == "US" and not row_is_us) or (mkt == "KR" and row_is_us):
+                continue
+            act_u = str(row.get("action", "")).upper()
+            reason = str(row.get("reason", ""))
+            if act_u in ("STOP_LOSS", "EMERGENCY_STOP_LOSS") or ("손절" in reason):
+                cnt += 1
+        return cnt
+    except Exception:
+        return 0
+
+
+def _check_or_set_daily_loss_latch(market: str, eval_profit_rate: float, cfg: dict) -> tuple[bool, str]:
+    """
+    일일 손실 한도 당일 영구 잠금 (Daily Latch):
+    - 하루 중 한 번이라도 일일 손실 한도(daily_loss_limit_pct) 도달 OR 당일 손절 max_daily_stop_losses회 이상 발생 시
+      손절 청산으로 미실현 평가수익률이 0%대로 회복되더라도 금일 장 마감까지 신규 매수 잠금을 유지.
+    """
+    today = datetime.now(KST).strftime("%Y-%m-%d")
+    mkt = str(market or "KR").upper()
+    latch_key = f"{today}:{mkt}"
+    loss_lim = float(cfg.get("daily_loss_limit_pct", -3.0))
+    sl_lim = int(cfg.get("max_daily_stop_losses", 2))
+
+    hwm = load_hwm_state()
+    latches = hwm.get("_daily_loss_latch")
+    if not isinstance(latches, dict):
+        latches = {}
+    # 어제 이전 잠금 자동 해제
+    latches = {k: v for k, v in latches.items() if str(k).startswith(today + ":")}
+
+    if latch_key in latches:
+        return True, str(latches[latch_key])
+
+    triggered_reason = ""
+    if eval_profit_rate <= loss_lim:
+        triggered_reason = f"일일 손실 한도({loss_lim}%) 도달 — 금일 장 마감까지 신규 매수 영구 잠금"
+    elif sl_lim > 0:
+        sl_cnt = _count_today_stop_losses(mkt)
+        if sl_cnt >= sl_lim:
+            triggered_reason = f"당일 손절 {sl_cnt}회 도달(상한 {sl_lim}회) — 금일 장 마감까지 신규 매수 영구 잠금"
+
+    if triggered_reason:
+        latches[latch_key] = triggered_reason
+        hwm["_daily_loss_latch"] = latches
+        save_hwm_state(hwm)
+        return True, triggered_reason
+
+    return False, ""
+
+
 def run_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
     """
     1회 자동매매 사이클 실행
@@ -850,8 +916,9 @@ def run_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
         if bal.get("ok"):
             holdings = bal["holdings"]
             summary = bal["summary"]
-            if summary.get("eval_profit_rate", 0.0) <= float(cfg.get("daily_loss_limit_pct", -3.0)):
-                blocked_reason = f"일일 손실 한도({cfg['daily_loss_limit_pct']}%) 도달 — 신규 매수 자동 차단"
+            latched, latch_reason = _check_or_set_daily_loss_latch("KR", float(summary.get("eval_profit_rate", 0.0)), cfg)
+            if latched:
+                blocked_reason = latch_reason
         elif not dry_run:
             return {"ok": False, "error": bal.get("error", "모의계좌 연결 실패"), "buys": [], "sells": [], "executed": []}
     elif not dry_run:
@@ -866,6 +933,9 @@ def run_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
     timed_buys, timing_blocked = _apply_intraday_timing_filter(raw_buys, is_us=False, enabled=bool(cfg.get("enable_intraday_timing", True)))
     news_ok_buys, news_blocked = _apply_news_risk_filter(timed_buys, is_us=False, enabled=bool(cfg.get("enable_news_filter", True)))
     buys, committee_blocked, regime_info = _apply_regime_and_committee(news_ok_buys, cfg, is_us=False)
+    max_per_cycle = max(1, int(cfg.get("max_buys_per_cycle", 1)))
+    if len(buys) > max_per_cycle:
+        buys = buys[:max_per_cycle]
     if broker.is_ready and summary and buys:
         buys, cash_block = _apply_cash_and_budget_guardrail(
             buys=buys,
@@ -1039,8 +1109,9 @@ def run_us_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
         if bal.get("ok"):
             holdings = bal["holdings"]
             summary = bal["summary"]
-            if summary.get("eval_profit_rate", 0.0) <= float(cfg.get("daily_loss_limit_pct", -3.0)):
-                blocked_reason = f"일일 손실 한도({cfg['daily_loss_limit_pct']}%) 도달 — 미국주식 신규 매수 차단"
+            latched, latch_reason = _check_or_set_daily_loss_latch("US", float(summary.get("eval_profit_rate", 0.0)), cfg)
+            if latched:
+                blocked_reason = latch_reason
         elif not dry_run:
             return {"ok": False, "error": bal.get("error", "미국 모의계좌 조회 실패"), "buys": [], "sells": [], "executed": []}
     elif not dry_run:
@@ -1051,6 +1122,9 @@ def run_us_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
     timed_buys, timing_blocked = _apply_intraday_timing_filter(raw_buys, is_us=True, enabled=bool(cfg.get("enable_intraday_timing", True)))
     news_ok_buys, news_blocked = _apply_news_risk_filter(timed_buys, is_us=True, enabled=bool(cfg.get("enable_news_filter", True)))
     buys, committee_blocked, regime_info = _apply_regime_and_committee(news_ok_buys, cfg, is_us=True)
+    max_per_cycle = max(1, int(cfg.get("max_buys_per_cycle", 1)))
+    if len(buys) > max_per_cycle:
+        buys = buys[:max_per_cycle]
     if broker.is_ready and summary and buys:
         try:
             kr_ref = broker.get_account_balance()
