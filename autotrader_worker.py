@@ -114,7 +114,13 @@ def scan_krx_candidates_headless() -> list:
 
 
 def format_alert_message(market: str, res: dict) -> str:
-    mode_lbl = "🧪 Dry-Run" if res.get("dry_run") else "⚡ KIS VTS 실주문"
+    from src.kis_broker import get_trading_mode
+    if res.get("dry_run"):
+        mode_lbl = "🧪 시뮬레이션(Dry-Run)"
+    elif get_trading_mode() == "LIVE":
+        mode_lbl = "🔴 KIS 실전투자(LIVE) 체결"
+    else:
+        mode_lbl = "🛡️ KIS 모의투자(VTS) 체결"
     mkt_lbl = "🇺🇸 미국주식" if market == "US" else "🇰🇷 국내주식"
     reg = res.get("regime") or {}
     lines = [f"<b>[N-Stock 3자 AI 무인 자동매매] {mkt_lbl} ({mode_lbl})</b>"]
