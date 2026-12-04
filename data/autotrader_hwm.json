@@ -6,5 +6,20 @@
   },
   "_alert_dedup": {
     "2026-12-04:KR:일일 손실 한도(-3.0%) 도달 — 신규 매수 자동 차단": "13:11:27"
+  },
+  "000650": {
+    "peak_rt": 5.59,
+    "partial_done": false,
+    "sl_strikes": 0
+  },
+  "056360": {
+    "peak_rt": -0.39,
+    "partial_done": false,
+    "sl_strikes": 0
+  },
+  "069140": {
+    "peak_rt": 1.7,
+    "partial_done": false,
+    "sl_strikes": 0
   }
 }
