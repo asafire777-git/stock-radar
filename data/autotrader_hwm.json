@@ -1,9 +1,4 @@
 {
-  "000500": {
-    "peak_rt": -1.25,
-    "partial_done": false,
-    "sl_strikes": 0
-  },
   "338840": {
     "peak_rt": 0.7,
     "partial_done": false,
@@ -11,11 +6,6 @@
   },
   "469610": {
     "peak_rt": -2.25,
-    "partial_done": false,
-    "sl_strikes": 0
-  },
-  "092870": {
-    "peak_rt": 4.34,
     "partial_done": false,
     "sl_strikes": 0
   }
