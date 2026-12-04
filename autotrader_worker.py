@@ -25,9 +25,11 @@ if BASE_DIR not in sys.path:
 
 from src.auto_trader import (
     load_autotrader_config,
+    load_hwm_state,
     record_daily_equity_snapshot,
     run_trading_cycle,
     run_us_trading_cycle,
+    save_hwm_state,
     send_telegram_alert,
 )
 
@@ -139,7 +141,33 @@ def format_alert_message(market: str, res: dict) -> str:
         lines.append(f"🚨 <b>뉴스 VETO 차단</b>: {nb['name']}({nb['code']}) — {nb.get('news_reason', '')}")
     if res.get("blocked_reason"):
         lines.append(f"⛔ {res['blocked_reason']}")
+        summ = res.get("summary") or {}
+        if summ:
+            ev_rt = summ.get("eval_profit_rate")
+            if ev_rt is not None:
+                lines.append(f"📊 <b>계좌 평가수익률</b>: {float(ev_rt):+.2f}% (오늘 동일 사유 알림은 1회만 발송)")
     return "\n".join(lines)
+
+
+def _should_send_blocked_only_alert(market: str, blocked_reason: str, now_kst: datetime) -> bool:
+    """매매 체결 없이 '차단 사유'만 반복될 때 같은 날 동일 사유 알림은 1회만 발송 (스팸 방지)"""
+    try:
+        today = now_kst.strftime("%Y-%m-%d")
+        dedup_key = f"{today}:{market}:{str(blocked_reason).strip()}"
+        hwm = load_hwm_state()
+        dedup = hwm.get("_alert_dedup")
+        if not isinstance(dedup, dict):
+            dedup = {}
+        # 어제 이전 기록 정리
+        dedup = {k: v for k, v in dedup.items() if str(k).startswith(today + ":")}
+        if dedup_key in dedup:
+            return False
+        dedup[dedup_key] = now_kst.strftime("%H:%M:%S")
+        hwm["_alert_dedup"] = dedup
+        save_hwm_state(hwm)
+        return True
+    except Exception:
+        return True
 
 
 def main():
@@ -180,10 +208,14 @@ def main():
     if res.get("error"):
         print("오류:", res["error"])
 
-    if res.get("buys") or res.get("sells") or res.get("news_blocked") or res.get("blocked_reason"):
+    has_trade_event = bool(res.get("buys") or res.get("sells") or res.get("chased") or res.get("news_blocked"))
+    has_blocked_only = bool(res.get("blocked_reason")) and not has_trade_event
+    if has_trade_event or (has_blocked_only and _should_send_blocked_only_alert(market, res["blocked_reason"], now_kst)):
         msg = format_alert_message(market, res)
         sent = send_telegram_alert(msg)
-        print("텔레그램 알림 발송:", sent)
+        print("실시간 알림 발송:", sent)
+    elif has_blocked_only:
+        print("🔇 동일 차단 사유 오늘 이미 알림 발송됨 — 중복 알림 생략")
 
     # 실전 모의투자 일별 누적 자산·수익률·MDD 영구 장부 자동 기록 (GitHub 동기화)
     snap = record_daily_equity_snapshot(market)

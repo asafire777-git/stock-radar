@@ -534,9 +534,9 @@ def evaluate_exit_signals(holdings: list, cfg: dict) -> list:
             elif not use_ts:
                 exits.append({**h, "qty": qty, "action": "SELL", "exit_type": "TAKE_PROFIT", "reason": f"목표 익절 도달 ({rt:+.2f}% ≥ +{tp:.1f}%)"})
 
-    # 더 이상 보유하지 않는 종목은 HWM에서 정리
+    # 더 이상 보유하지 않는 종목은 HWM에서 정리 (내부 메타 키 '_' 접두사는 보존)
     for old_k in list(hwm.keys()):
-        if old_k not in held_keys:
+        if not str(old_k).startswith("_") and old_k not in held_keys:
             del hwm[old_k]
     save_hwm_state(hwm)
     return exits
