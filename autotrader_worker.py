@@ -167,10 +167,12 @@ def format_alert_message(market: str, res: dict) -> str:
 
 
 def _should_send_blocked_only_alert(market: str, blocked_reason: str, now_kst: datetime) -> bool:
-    """매매 체결 없이 '차단 사유'만 반복될 때 같은 날 동일 사유 알림은 1회만 발송 (스팸 방지)"""
+    """매매 체결 없이 '차단 사유'만 반복될 때 같은 날 동일 유형 사유 알림은 1회만 발송 (괄호 안 변동 수치 제외)"""
     try:
         today = now_kst.strftime("%Y-%m-%d")
-        dedup_key = f"{today}:{market}:{str(blocked_reason).strip()}"
+        # 괄호 안 실시간 지수/수치 변동으로 인한 중복 키 생성 방지 (예: '국내 지수 실시간 급락 브레이크 발동')
+        reason_norm = str(blocked_reason).split("(")[0].split("—")[0].strip()
+        dedup_key = f"{today}:{market}:{reason_norm}"
         hwm = load_hwm_state()
         dedup = hwm.get("_alert_dedup")
         if not isinstance(dedup, dict):
