@@ -8,17 +8,17 @@
     "2026-12-04:KR:DAILY_CLOSING_REPORT": "15:11:33"
   },
   "APP": {
-    "peak_rt": 0.43,
+    "peak_rt": 0.53,
     "partial_done": false,
     "sl_strikes": 0
   },
   "PLTR": {
-    "peak_rt": 5.58,
+    "peak_rt": 5.89,
     "partial_done": false,
     "sl_strikes": 0
   },
   "RDDT": {
-    "peak_rt": 2.1,
+    "peak_rt": 3.5,
     "partial_done": false,
     "sl_strikes": 0
   },
@@ -28,7 +28,7 @@
     "sl_strikes": 0
   },
   "IONQ": {
-    "peak_rt": -0.81,
+    "peak_rt": 0.29,
     "partial_done": false,
     "sl_strikes": 0
   }
