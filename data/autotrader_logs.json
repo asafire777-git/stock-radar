@@ -334,5 +334,17 @@
     "status": "성공",
     "order_no": "0000030144",
     "timestamp": "2026-12-04 14:12:07"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "069140",
+    "name": "누리플랜",
+    "qty": 393,
+    "price": 1653,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000030155",
+    "timestamp": "2026-12-04 14:12:14"
   }
 ]
