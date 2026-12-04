@@ -217,7 +217,7 @@ class KISVirtualBroker:
             data = resp.json()
             token = data.get("access_token")
             if resp.status_code == 200 and token:
-                expires_at = time.time() + 23 * 3600
+                expires_at = time.time() + 18 * 3600
                 self._access_token = token
                 self._token_expires_at = expires_at
                 try:
@@ -257,6 +257,31 @@ class KISVirtualBroker:
         except Exception:
             pass
         return ""
+
+    @staticmethod
+    def _is_token_expired_response(resp, data: dict) -> bool:
+        """KIS API 응답이 액세스 토큰 만료(EGW00123 등)인지 판별"""
+        if resp is not None and getattr(resp, "status_code", 200) in (401, 403):
+            return True
+        if not isinstance(data, dict):
+            return False
+        msg_cd = str(data.get("msg_cd", "")).upper()
+        msg1 = str(data.get("msg1", ""))
+        return (
+            msg_cd in ("EGW00123", "EGW00121")
+            or ("만료" in msg1 and "token" in msg1.lower())
+            or "유효하지 않은 token" in msg1
+        )
+
+    def _invalidate_token(self):
+        """메모리 및 디스크에 캐시된 만료 토큰 즉시 폐기"""
+        self._access_token = None
+        self._token_expires_at = 0.0
+        try:
+            if os.path.exists(self.token_cache_file):
+                os.remove(self.token_cache_file)
+        except Exception:
+            pass
 
     def _headers(self, tr_id: str, token: str, hashkey: str = "") -> dict:
         h = {
@@ -316,6 +341,14 @@ class KISVirtualBroker:
         try:
             resp = requests.get(url, headers=self._headers(self._tr("kr_balance"), token), params=params, timeout=10)
             data = resp.json()
+            if self._is_token_expired_response(resp, data):
+                self._invalidate_token()
+                new_tok, _ = self.get_access_token(force_refresh=True)
+                if new_tok:
+                    token = new_tok
+                    _throttle()
+                    resp = requests.get(url, headers=self._headers(self._tr("kr_balance"), token), params=params, timeout=10)
+                    data = resp.json()
             if resp.status_code != 200 or data.get("rt_cd") != "0":
                 return _load_kr_cached_fallback(f"잔고 조회 오류: {data.get('msg1', resp.text[:100])}")
             out2 = (data.get("output2") or [{}])[0]
@@ -400,16 +433,26 @@ class KISVirtualBroker:
         _throttle()
         url = f"{self.base_url}/uapi/domestic-stock/v1/trading/order-cash"
         try:
-            resp = requests.post(url, headers=self._headers(tr_id, token, hashkey), json=body, timeout=10)
-            data = resp.json()
-            if resp.status_code == 200 and data.get("rt_cd") == "0":
-                out = data.get("output") or {}
-                return {
-                    "ok": True,
-                    "order_no": out.get("ODNO", ""),
-                    "msg": data.get("msg1", "모의주문 전송 완료"),
-                }
-            return {"ok": False, "error": f"주문 실패: {data.get('msg1', resp.text[:120])}"}
+            for attempt in range(2):
+                resp = requests.post(url, headers=self._headers(tr_id, token, hashkey), json=body, timeout=10)
+                data = resp.json()
+                if resp.status_code == 200 and data.get("rt_cd") == "0":
+                    out = data.get("output") or {}
+                    return {
+                        "ok": True,
+                        "order_no": out.get("ODNO", ""),
+                        "msg": data.get("msg1", "주문 전송 완료"),
+                    }
+                if attempt == 0 and self._is_token_expired_response(resp, data):
+                    self._invalidate_token()
+                    new_tok, err_msg = self.get_access_token(force_refresh=True)
+                    if new_tok:
+                        token = new_tok
+                        _throttle()
+                        continue
+                    return {"ok": False, "error": f"토큰 재발급 실패: {err_msg}"}
+                return {"ok": False, "error": f"주문 실패: {data.get('msg1', resp.text[:120])}"}
+            return {"ok": False, "error": "주문 재시도 실패"}
         except Exception as e:
             return {"ok": False, "error": f"주문 예외: {str(e)[:120]}"}
 
@@ -710,16 +753,26 @@ class KISVirtualBroker:
         _throttle()
         url = f"{self.base_url}/uapi/overseas-stock/v1/trading/order"
         try:
-            resp = requests.post(url, headers=self._headers(tr_id, token, hashkey), json=body, timeout=10)
-            data = resp.json()
-            if resp.status_code == 200 and data.get("rt_cd") == "0":
-                out = data.get("output") or {}
-                return {
-                    "ok": True,
-                    "order_no": out.get("ODNO", ""),
-                    "msg": data.get("msg1", "미국주식 모의주문 전송 완료"),
-                }
-            return {"ok": False, "error": f"미국주식 주문 실패: {data.get('msg1', resp.text[:120])}"}
+            for attempt in range(2):
+                resp = requests.post(url, headers=self._headers(tr_id, token, hashkey), json=body, timeout=10)
+                data = resp.json()
+                if resp.status_code == 200 and data.get("rt_cd") == "0":
+                    out = data.get("output") or {}
+                    return {
+                        "ok": True,
+                        "order_no": out.get("ODNO", ""),
+                        "msg": data.get("msg1", "미국주식 주문 전송 완료"),
+                    }
+                if attempt == 0 and self._is_token_expired_response(resp, data):
+                    self._invalidate_token()
+                    new_tok, err_msg = self.get_access_token(force_refresh=True)
+                    if new_tok:
+                        token = new_tok
+                        _throttle()
+                        continue
+                    return {"ok": False, "error": f"토큰 재발급 실패: {err_msg}"}
+                return {"ok": False, "error": f"미국주식 주문 실패: {data.get('msg1', resp.text[:120])}"}
+            return {"ok": False, "error": "미국주식 주문 재시도 실패"}
         except Exception as e:
             return {"ok": False, "error": f"미국주식 주문 예외: {str(e)[:120]}"}
 
