@@ -346,5 +346,17 @@
     "status": "성공",
     "order_no": "0000030155",
     "timestamp": "2026-12-04 14:12:14"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "000650",
+    "name": "천일고속",
+    "qty": 2,
+    "price": 219000,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000030166",
+    "timestamp": "2026-12-04 14:12:24"
   }
 ]
