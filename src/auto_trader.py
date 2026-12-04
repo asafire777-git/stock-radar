@@ -44,6 +44,9 @@ DEFAULT_AUTOTRADER_CONFIG = {
     "us_budget_cap_krw": 5000000,      # 미국주식 최대 누적 투입 상한 (원)
     "live_daily_buy_cap_krw": 1000000, # 실전(LIVE) 1일 최대 신규 매수 합계 하드캡 (원)
     "live_max_per_stock_krw": 500000,  # 실전(LIVE) 1종목당 최대 주문 상한 하드캡 (원)
+    "enable_kr_index_brake": True,     # 국내 지수 실시간 급락 브레이크 활성화
+    "kr_kospi_brake_pct": -1.5,        # 코스피 실시간 등락률 -1.5% 이하 시 국내 신규 매수 차단
+    "kr_kosdaq_brake_pct": -2.0,       # 코스닥 실시간 등락률 -2.0% 이하 시 국내 신규 매수 차단
 }
 
 
@@ -788,6 +791,48 @@ def _apply_cash_and_budget_guardrail(
     return allowed_buys, block_note
 
 
+def fetch_kr_intraday_indices() -> dict:
+    """네이버 금융 실시간 모바일 지수 API로 코스피·코스닥 장중 등락률(%) 조회 (무인증·초고속)"""
+    import requests
+    out = {"kospi_pct": None, "kosdaq_pct": None, "kospi_val": "", "kosdaq_val": ""}
+    headers = {"User-Agent": "Mozilla/5.0"}
+    for idx, k_pct, k_val in (("KOSPI", "kospi_pct", "kospi_val"), ("KOSDAQ", "kosdaq_pct", "kosdaq_val")):
+        try:
+            r = requests.get(f"https://m.stock.naver.com/api/index/{idx}/basic", headers=headers, timeout=4)
+            if r.status_code == 200:
+                d = r.json()
+                ratio = d.get("fluctuationsRatio")
+                if ratio is not None:
+                    out[k_pct] = float(str(ratio).replace(",", "").strip())
+                out[k_val] = str(d.get("closePrice", "")).strip()
+        except Exception:
+            pass
+    return out
+
+
+def _check_kr_intraday_crash_brake(cfg: dict) -> tuple[bool, str, dict]:
+    """
+    국내 지수 실시간 급락 브레이크:
+    미국 VIX가 안정적이어도 한국장 단독 급락(KOSPI -1.5% 이하 또는 KOSDAQ -2.0% 이하) 시
+    신규 매수를 즉시 차단해 폭락장 떨어지는 칼날 진입을 원천 예방 (기존 보유 손절/익절은 정상 유지)
+    """
+    idx = fetch_kr_intraday_indices()
+    if not bool(cfg.get("enable_kr_index_brake", True)):
+        return False, "", idx
+    kp_lim = float(cfg.get("kr_kospi_brake_pct", -1.5))
+    kq_lim = float(cfg.get("kr_kosdaq_brake_pct", -2.0))
+    kp = idx.get("kospi_pct")
+    kq = idx.get("kosdaq_pct")
+    kp_hit = kp is not None and kp <= kp_lim
+    kq_hit = kq is not None and kq <= kq_lim
+    if kp_hit or kq_hit:
+        kp_s = f"{kp:+.2f}%" if kp is not None else "N/A"
+        kq_s = f"{kq:+.2f}%" if kq is not None else "N/A"
+        reason = f"국내 지수 실시간 급락 브레이크 발동 (KOSPI {kp_s} / KOSDAQ {kq_s}) — 신규 매수 자동 차단"
+        return True, reason, idx
+    return False, "", idx
+
+
 def run_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
     """
     1회 자동매매 사이클 실행
@@ -811,6 +856,10 @@ def run_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
             return {"ok": False, "error": bal.get("error", "모의계좌 연결 실패"), "buys": [], "sells": [], "executed": []}
     elif not dry_run:
         return {"ok": False, "error": "KIS 모의투자 API 키([kis_vts])가 등록되어 있지 않습니다.", "buys": [], "sells": [], "executed": []}
+
+    kr_brake_hit, kr_brake_reason, kr_indices = _check_kr_intraday_crash_brake(cfg)
+    if kr_brake_hit and not blocked_reason:
+        blocked_reason = kr_brake_reason
 
     sells = evaluate_exit_signals(holdings, cfg)
     raw_buys = [] if (cfg.get("kill_switch") or blocked_reason) else evaluate_buy_signals(candidates, holdings, cfg)
@@ -909,6 +958,7 @@ def run_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
         "news_blocked": news_blocked,
         "committee_blocked": committee_blocked,
         "regime": regime_info,
+        "kr_indices": kr_indices,
         "chased": chased,
         "executed": executed,
     }
@@ -1107,3 +1157,4 @@ def run_us_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
         "chased": chased,
         "executed": executed,
     }
+

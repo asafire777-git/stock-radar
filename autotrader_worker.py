@@ -128,6 +128,11 @@ def format_alert_message(market: str, res: dict) -> str:
     lines = [f"<b>[N-Stock 3자 AI 무인 자동매매] {mkt_lbl} ({mode_lbl})</b>"]
     if reg:
         lines.append(f"🌦️ <b>시장 국면</b>: {reg.get('label', '')} (VIX {reg.get('vix', '-')})")
+    kr_idx = res.get("kr_indices") or {}
+    if market == "KR" and (kr_idx.get("kospi_pct") is not None or kr_idx.get("kosdaq_pct") is not None):
+        kp_s = f"{kr_idx['kospi_pct']:+.2f}%" if kr_idx.get("kospi_pct") is not None else "N/A"
+        kq_s = f"{kr_idx['kosdaq_pct']:+.2f}%" if kr_idx.get("kosdaq_pct") is not None else "N/A"
+        lines.append(f"📉 <b>국내 지수</b>: KOSPI {kp_s} / KOSDAQ {kq_s}")
     for ch in res.get("chased", []):
         lines.append(f"⚡ <b>미체결 자동 추격</b>: {ch.get('name')}({ch.get('code')}) {ch.get('qty')}주 → ${ch.get('new_price', 0):.2f} ({ch.get('status')})")
     for s in res.get("sells", []):
