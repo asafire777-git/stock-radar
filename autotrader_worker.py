@@ -24,8 +24,10 @@ if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 from src.auto_trader import (
+    fetch_kr_intraday_indices,
     load_autotrader_config,
     load_hwm_state,
+    load_trade_logs,
     record_daily_equity_snapshot,
     run_trading_cycle,
     run_us_trading_cycle,
@@ -189,6 +191,74 @@ def _should_send_blocked_only_alert(market: str, blocked_reason: str, now_kst: d
         return True
 
 
+def _is_closing_report_window(market: str, now_kst: datetime) -> bool:
+    """장 마감 결산 리포트 발송 시간대 판별 (국내 15:08~15:25 / 미국 05:38~05:55 KST)"""
+    hm = now_kst.hour * 100 + now_kst.minute
+    if str(market).upper() == "US":
+        return 538 <= hm <= 555
+    return 1508 <= hm <= 1525
+
+
+def format_daily_closing_report(market: str, snap: dict, res: dict, now_kst: datetime) -> str:
+    """하루 1회 장 마감 종합 결산 리포트 포맷팅"""
+    from src.kis_broker import get_trading_mode
+    mkt = str(market or "KR").upper()
+    mode_lbl = "🔴 실전 LIVE" if get_trading_mode() == "LIVE" else "🛡️ 모의 VTS"
+    mkt_lbl = "🇺🇸 미국" if mkt == "US" else "🇰🇷 국내"
+    today = now_kst.strftime("%Y-%m-%d")
+
+    lines = [f"<b>📊 [일일 마감 결산] {mkt_lbl} · {mode_lbl} ({today})</b>"]
+
+    # 1. 국내장 마감 지수
+    if mkt == "KR":
+        kr_idx = (res.get("kr_indices") if isinstance(res, dict) else None) or fetch_kr_intraday_indices()
+        if kr_idx.get("kospi_pct") is not None or kr_idx.get("kosdaq_pct") is not None:
+            kp_s = f"{kr_idx['kospi_pct']:+.2f}%" if kr_idx.get("kospi_pct") is not None else "N/A"
+            kq_s = f"{kr_idx['kosdaq_pct']:+.2f}%" if kr_idx.get("kosdaq_pct") is not None else "N/A"
+            lines.append(f"📉 <b>마감 지수</b>: KOSPI {kp_s} / KOSDAQ {kq_s}")
+
+    # 2. 계좌 총평가 & 현금 비중 & 누적 MDD
+    tot_eval = int(snap.get("total_eval_krw", 0))
+    cash_krw = int(snap.get("cash_krw", 0))
+    stock_krw = int(snap.get("stock_eval_krw", 0))
+    cash_pct = (cash_krw / tot_eval * 100.0) if tot_eval > 0 else 0.0
+    ev_pf = int(snap.get("eval_profit_krw", 0))
+    ev_rt = float(snap.get("eval_profit_rate", 0.0))
+    mdd = float(snap.get("mdd_pct", 0.0))
+    h_cnt = int(snap.get("holdings_count", 0))
+
+    lines.append(f"💰 <b>총 평가자산</b>: {tot_eval:,}원 (현금 {cash_krw:,}원 · {cash_pct:.1f}% / 주식 {stock_krw:,}원)")
+    lines.append(f"📈 <b>보유 현황</b>: {h_cnt}종목 · 평가손익 {ev_pf:+,}원 ({ev_rt:+.2f}%) · 누적 MDD {mdd:+.2f}%")
+
+    # 3. 금일 체결 요약 (매수 / 익절 / 손절)
+    buys_cnt = sells_tp = sells_sl = sells_other = 0
+    try:
+        for row in load_trade_logs():
+            if not str(row.get("timestamp", "")).startswith(today):
+                continue
+            if "성공" not in str(row.get("status", "")):
+                continue
+            row_is_us = "US" in str(row.get("mode", "")).upper()
+            if (mkt == "US" and not row_is_us) or (mkt == "KR" and row_is_us):
+                continue
+            act = str(row.get("action", "")).upper()
+            rsn = str(row.get("reason", ""))
+            if act == "BUY":
+                buys_cnt += 1
+            elif act in ("SELL", "PARTIAL_TAKE_PROFIT", "TRAILING_STOP", "STOP_LOSS", "EMERGENCY_STOP_LOSS"):
+                if "손절" in rsn or "STOP_LOSS" in act:
+                    sells_sl += 1
+                elif "익절" in rsn or "트레일링" in rsn or act in ("PARTIAL_TAKE_PROFIT", "TRAILING_STOP"):
+                    sells_tp += 1
+                else:
+                    sells_other += 1
+    except Exception:
+        pass
+    tot_sells = sells_tp + sells_sl + sells_other
+    lines.append(f"🧾 <b>금일 체결</b>: 매수 {buys_cnt}건 / 매도 {tot_sells}건 (익절 {sells_tp} · 손절 {sells_sl})")
+    return "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description="N-Stock Phase 2 Unattended Auto-Trading Worker (KIS VTS)")
     parser.add_argument("--live-vts", action="store_true", help="실제 KIS 모의투자(VTS) 주문 전송 (기본은 Dry-Run)")
@@ -243,6 +313,11 @@ def main():
             f"📒 일별 영구 장부 기록 완료: {snap['date']} [{snap['market']}] "
             f"총평가 {snap['total_eval_krw']:,}원 | 수익률 {snap['eval_profit_rate']:+.2f}% | MDD {snap['mdd_pct']:+.2f}%"
         )
+        # 장 마감 직전(국내 15:08~15:25 / 미국 05:38~05:55 KST) 1일 1회 종합 결산 리포트 발송
+        if _is_closing_report_window(market, now_kst) and _should_send_blocked_only_alert(market, "DAILY_CLOSING_REPORT", now_kst):
+            close_msg = format_daily_closing_report(market, snap, res, now_kst)
+            c_sent = send_telegram_alert(close_msg)
+            print("📊 일일 마감 결산 리포트 발송:", c_sent)
 
 
 if __name__ == "__main__":
