@@ -1,4 +1,9 @@
 {
+  "000500": {
+    "peak_rt": -1.25,
+    "partial_done": false,
+    "sl_strikes": 0
+  },
   "338840": {
     "peak_rt": 0.7,
     "partial_done": false,
@@ -8,5 +13,13 @@
     "peak_rt": -2.25,
     "partial_done": false,
     "sl_strikes": 0
+  },
+  "092870": {
+    "peak_rt": 4.34,
+    "partial_done": false,
+    "sl_strikes": 0
+  },
+  "_alert_dedup": {
+    "2026-12-04:KR:일일 손실 한도(-3.0%) 도달 — 신규 매수 자동 차단": "13:11:27"
   }
 }
