@@ -418,5 +418,17 @@
     "status": "성공",
     "order_no": "0000014123",
     "timestamp": "2026-12-07 09:51:53"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "018260",
+    "name": "삼성에스디에스",
+    "qty": 1,
+    "price": 273000,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000019328",
+    "timestamp": "2026-12-07 10:41:50"
   }
 ]
