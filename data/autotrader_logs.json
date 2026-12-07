@@ -598,5 +598,17 @@
     "status": "성공",
     "order_no": "0000029949",
     "timestamp": "2026-12-07 13:47:20"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "434480",
+    "name": "모니터랩",
+    "qty": 123,
+    "price": 3675,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000031733",
+    "timestamp": "2026-12-07 14:21:54"
   }
 ]
