@@ -406,5 +406,17 @@
     "status": "성공",
     "order_no": "0000012617",
     "timestamp": "2026-12-07 09:41:50"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "192250",
+    "name": "케이사인",
+    "qty": 36,
+    "price": 12610,
+    "reason": "AI S등급(98점) · 상승확률 93.9%",
+    "status": "성공",
+    "order_no": "0000014123",
+    "timestamp": "2026-12-07 09:51:53"
   }
 ]
