@@ -1,6 +1,6 @@
 {
   "_alert_dedup": {
-    "2026-12-05:US:DAILY_CLOSING_REPORT": "05:41:13"
+    "2026-12-07:KR:국내 지수 실시간 급락 브레이크 발동": "10:11:31"
   },
   "069140": {
     "peak_rt": 1.82,
@@ -8,22 +8,22 @@
     "sl_strikes": 0
   },
   "049480": {
-    "peak_rt": 0.99,
+    "peak_rt": -0.4,
     "partial_done": false,
     "sl_strikes": 0
   },
   "263860": {
-    "peak_rt": 10.36,
+    "peak_rt": 5.1,
     "partial_done": false,
     "sl_strikes": 0
   },
   "054920": {
-    "peak_rt": 0.91,
+    "peak_rt": -0.76,
     "partial_done": false,
     "sl_strikes": 0
   },
   "192250": {
-    "peak_rt": 3.66,
+    "peak_rt": -0.64,
     "partial_done": false,
     "sl_strikes": 0
   }
