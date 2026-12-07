@@ -370,5 +370,17 @@
     "status": "성공",
     "order_no": "0000036086",
     "timestamp": "2026-12-04 23:41:24"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "049480",
+    "name": "오픈베이스",
+    "qty": 180,
+    "price": 2525,
+    "reason": "AI S등급(90점) · 상승확률 90.4%",
+    "status": "성공",
+    "order_no": "0000009304",
+    "timestamp": "2026-12-07 09:22:00"
   }
 ]
