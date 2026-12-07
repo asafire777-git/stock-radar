@@ -382,5 +382,17 @@
     "status": "성공",
     "order_no": "0000009304",
     "timestamp": "2026-12-07 09:22:00"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "263860",
+    "name": "지니언스",
+    "qty": 7,
+    "price": 60800,
+    "reason": "AI S등급(95점) · 상승확률 93.0%",
+    "status": "성공",
+    "order_no": "0000010940",
+    "timestamp": "2026-12-07 09:31:53"
   }
 ]
