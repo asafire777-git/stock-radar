@@ -4,7 +4,7 @@
     "2026-12-07:KR:DAILY_CLOSING_REPORT": "15:11:31"
   },
   "APP": {
-    "peak_rt": -3.36,
+    "peak_rt": -1.44,
     "partial_done": false,
     "sl_strikes": 0
   },
@@ -14,12 +14,17 @@
     "sl_strikes": 0
   },
   "RDDT": {
-    "peak_rt": 2.75,
+    "peak_rt": 4.05,
     "partial_done": false,
     "sl_strikes": 0
   },
   "TSLA": {
     "peak_rt": -6.09,
+    "partial_done": false,
+    "sl_strikes": 1
+  },
+  "IONQ": {
+    "peak_rt": -0.14,
     "partial_done": false,
     "sl_strikes": 0
   }
