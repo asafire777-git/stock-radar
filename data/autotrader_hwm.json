@@ -2,18 +2,13 @@
   "_alert_dedup": {
     "2026-12-05:US:DAILY_CLOSING_REPORT": "05:41:13"
   },
-  "056360": {
-    "peak_rt": 5.44,
-    "partial_done": false,
-    "sl_strikes": 0
-  },
   "069140": {
-    "peak_rt": 1.76,
+    "peak_rt": 1.82,
     "partial_done": false,
     "sl_strikes": 0
   },
   "338840": {
-    "peak_rt": 4.72,
+    "peak_rt": 12.66,
     "partial_done": false,
     "sl_strikes": 0
   }
