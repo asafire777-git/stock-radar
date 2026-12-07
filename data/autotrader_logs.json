@@ -394,5 +394,17 @@
     "status": "성공",
     "order_no": "0000010940",
     "timestamp": "2026-12-07 09:31:53"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "054920",
+    "name": "한컴위드",
+    "qty": 68,
+    "price": 6640,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000012617",
+    "timestamp": "2026-12-07 09:41:50"
   }
 ]
