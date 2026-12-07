@@ -2,23 +2,18 @@
   "_alert_dedup": {
     "2026-12-05:US:DAILY_CLOSING_REPORT": "05:41:13"
   },
-  "APP": {
-    "peak_rt": 0.53,
+  "056360": {
+    "peak_rt": 5.44,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "PLTR": {
-    "peak_rt": 5.89,
+  "069140": {
+    "peak_rt": 1.76,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "RDDT": {
-    "peak_rt": 5.1,
-    "partial_done": false,
-    "sl_strikes": 0
-  },
-  "TSLA": {
-    "peak_rt": 6.5,
+  "338840": {
+    "peak_rt": 4.72,
     "partial_done": false,
     "sl_strikes": 0
   }
