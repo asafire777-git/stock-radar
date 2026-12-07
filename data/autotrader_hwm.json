@@ -13,7 +13,12 @@
     "sl_strikes": 0
   },
   "263860": {
-    "peak_rt": 3.29,
+    "peak_rt": 4.77,
+    "partial_done": false,
+    "sl_strikes": 0
+  },
+  "054920": {
+    "peak_rt": -0.76,
     "partial_done": false,
     "sl_strikes": 0
   }
