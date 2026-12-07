@@ -430,5 +430,17 @@
     "status": "성공",
     "order_no": "0000019328",
     "timestamp": "2026-12-07 10:41:50"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "417860",
+    "name": "오브젠",
+    "qty": 59,
+    "price": 7620,
+    "reason": "AI S등급(90점) · 상승확률 90.4%",
+    "status": "성공",
+    "order_no": "0000021751",
+    "timestamp": "2026-12-07 11:12:03"
   }
 ]
