@@ -3,28 +3,23 @@
     "2026-12-07:KR:국내 지수 실시간 급락 브레이크 발동": "10:11:31",
     "2026-12-07:KR:DAILY_CLOSING_REPORT": "15:11:31"
   },
-  "069140": {
-    "peak_rt": 7.34,
+  "APP": {
+    "peak_rt": -3.36,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "049480": {
-    "peak_rt": 3.78,
+  "PLTR": {
+    "peak_rt": 2.83,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "018260": {
-    "peak_rt": 0.18,
+  "RDDT": {
+    "peak_rt": 2.75,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "417860": {
-    "peak_rt": 1.29,
-    "partial_done": false,
-    "sl_strikes": 0
-  },
-  "434480": {
-    "peak_rt": -0.68,
+  "TSLA": {
+    "peak_rt": -6.09,
     "partial_done": false,
     "sl_strikes": 0
   }
