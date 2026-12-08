@@ -718,5 +718,17 @@
     "status": "성공",
     "order_no": "0000037321",
     "timestamp": "2026-12-08 23:31:24"
+  },
+  {
+    "mode": "VTS_US_LIVE",
+    "action": "BUY",
+    "code": "CRWD",
+    "name": "크라우드스트라이크",
+    "qty": 1,
+    "price": "$261.60",
+    "reason": "미국 AI S등급(87점) · 상승확률 83.3%",
+    "status": "성공",
+    "order_no": "0000039273",
+    "timestamp": "2026-12-09 00:01:25"
   }
 ]
