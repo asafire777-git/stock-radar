@@ -1,6 +1,7 @@
 {
   "_alert_dedup": {
-    "2026-12-08:US:DAILY_CLOSING_REPORT": "05:41:07"
+    "2026-12-08:US:DAILY_CLOSING_REPORT": "05:41:07",
+    "2026-12-08:KR:당일 손절 3회 도달": "09:21:31"
   },
   "049480": {
     "peak_rt": -3.58,
@@ -14,6 +15,11 @@
   },
   "417860": {
     "peak_rt": -5.63,
+    "partial_done": false,
+    "sl_strikes": 0
+  },
+  "434480": {
+    "peak_rt": -6.66,
     "partial_done": false,
     "sl_strikes": 0
   }
