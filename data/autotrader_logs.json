@@ -658,5 +658,17 @@
     "status": "성공",
     "order_no": "0000004499",
     "timestamp": "2026-12-08 09:04:12"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "170790",
+    "name": "파이오링크",
+    "qty": 24,
+    "price": 18440,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000007066",
+    "timestamp": "2026-12-08 09:11:54"
   }
 ]
