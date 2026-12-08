@@ -2,28 +2,23 @@
   "_alert_dedup": {
     "2026-12-08:US:DAILY_CLOSING_REPORT": "05:41:07"
   },
-  "APP": {
-    "peak_rt": 3.33,
+  "049480": {
+    "peak_rt": -3.58,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "PLTR": {
-    "peak_rt": 5.54,
+  "069140": {
+    "peak_rt": 11.58,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "RDDT": {
-    "peak_rt": 7.09,
+  "417860": {
+    "peak_rt": -5.63,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "IONQ": {
-    "peak_rt": 3.08,
-    "partial_done": false,
-    "sl_strikes": 0
-  },
-  "PANW": {
-    "peak_rt": -0.14,
+  "434480": {
+    "peak_rt": -6.66,
     "partial_done": false,
     "sl_strikes": 0
   }
