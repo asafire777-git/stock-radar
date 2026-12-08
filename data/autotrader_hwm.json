@@ -16,17 +16,22 @@
     "sl_strikes": 0
   },
   "PANW": {
-    "peak_rt": -1.43,
+    "peak_rt": 1.25,
     "partial_done": false,
     "sl_strikes": 0
   },
   "PLTR": {
-    "peak_rt": 5.69,
+    "peak_rt": 8.9,
     "partial_done": false,
     "sl_strikes": 0
   },
   "RDDT": {
     "peak_rt": 3.6,
+    "partial_done": false,
+    "sl_strikes": 0
+  },
+  "CRWD": {
+    "peak_rt": 1.1,
     "partial_done": false,
     "sl_strikes": 0
   }
