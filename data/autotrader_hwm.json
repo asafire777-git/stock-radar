@@ -13,5 +13,8 @@
     "peak_rt": 3.24,
     "partial_done": false,
     "sl_strikes": 0
+  },
+  "_daily_loss_latch": {
+    "2026-12-08:KR": "당일 손절 3회 도달(상한 2회) — 금일 장 마감까지 신규 매수 영구 잠금"
   }
 }
