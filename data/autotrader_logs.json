@@ -766,5 +766,17 @@
     "status": "성공",
     "order_no": "0000011046",
     "timestamp": "2026-12-09 09:32:21"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "487570",
+    "name": "HS효성",
+    "qty": 8,
+    "price": 56700,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000012404",
+    "timestamp": "2026-12-09 09:42:07"
   }
 ]
