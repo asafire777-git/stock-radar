@@ -778,5 +778,17 @@
     "status": "성공",
     "order_no": "0000012404",
     "timestamp": "2026-12-09 09:42:07"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "016880",
+    "name": "웅진",
+    "qty": 256,
+    "price": 1777,
+    "reason": "AI A등급(80점) · 상승확률 84.3%",
+    "status": "성공",
+    "order_no": "0000013582",
+    "timestamp": "2026-12-09 09:52:04"
   }
 ]
