@@ -742,5 +742,17 @@
     "status": "성공",
     "order_no": "0000003008",
     "timestamp": "2026-12-09 09:01:03"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "010280",
+    "name": "아이티센엔텍",
+    "qty": 56,
+    "price": 8080,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000009432",
+    "timestamp": "2026-12-09 09:22:11"
   }
 ]
