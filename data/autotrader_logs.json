@@ -874,5 +874,17 @@
     "status": "성공",
     "order_no": "0000031702",
     "timestamp": "2026-12-09 14:36:19"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "438700",
+    "name": "버넥트",
+    "qty": 306,
+    "price": 1483,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000031964",
+    "timestamp": "2026-12-09 14:42:00"
   }
 ]
