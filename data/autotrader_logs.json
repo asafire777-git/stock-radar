@@ -730,5 +730,17 @@
     "status": "성공",
     "order_no": "0000039273",
     "timestamp": "2026-12-09 00:01:25"
+  },
+  {
+    "mode": "WS_VTS_KR",
+    "action": "TRAILING_STOP",
+    "code": "417860",
+    "name": "오브젠",
+    "qty": 59,
+    "price": "8,000원",
+    "reason": "⚡ 0.1초 트레일링 스탑 (고점 +8.47% → +4.43%)",
+    "status": "성공",
+    "order_no": "0000003008",
+    "timestamp": "2026-12-09 09:01:03"
   }
 ]
