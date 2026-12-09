@@ -9,23 +9,28 @@
     "2026-12-08:KR": "당일 손절 3회 도달(상한 2회) — 금일 장 마감까지 신규 매수 영구 잠금",
     "2026-12-08:US": "당일 손절 2회 도달(상한 2회) — 금일 장 마감까지 신규 매수 영구 잠금"
   },
-  "007700": {
-    "peak_rt": -0.94,
+  "APP": {
+    "peak_rt": 8.66,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "487570": {
-    "peak_rt": -0.35,
+  "CRWD": {
+    "peak_rt": -4.41,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "016880": {
-    "peak_rt": 1.59,
+  "PANW": {
+    "peak_rt": -2.17,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "453450": {
-    "peak_rt": 1.07,
+  "PLTR": {
+    "peak_rt": 6.88,
+    "partial_done": false,
+    "sl_strikes": 0
+  },
+  "RDDT": {
+    "peak_rt": 1.7,
     "partial_done": false,
     "sl_strikes": 0
   }
