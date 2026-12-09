@@ -802,5 +802,17 @@
     "status": "성공",
     "order_no": "0000022200",
     "timestamp": "2026-12-09 11:40:48"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "453450",
+    "name": "그리드위즈",
+    "qty": 39,
+    "price": 11610,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000022253",
+    "timestamp": "2026-12-09 11:41:59"
   }
 ]
