@@ -826,5 +826,17 @@
     "status": "성공",
     "order_no": "0000027064",
     "timestamp": "2026-12-09 13:16:45"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "024880",
+    "name": "케이피에프",
+    "qty": 113,
+    "price": 3995,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000027402",
+    "timestamp": "2026-12-09 13:21:55"
   }
 ]
