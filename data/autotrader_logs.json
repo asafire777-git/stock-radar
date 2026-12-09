@@ -850,5 +850,17 @@
     "status": "성공",
     "order_no": "0000027613",
     "timestamp": "2026-12-09 13:25:30"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "465480",
+    "name": "인스피언",
+    "qty": 64,
+    "price": 7050,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000028023",
+    "timestamp": "2026-12-09 13:31:56"
   }
 ]
