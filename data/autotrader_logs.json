@@ -910,5 +910,17 @@
     "status": "성공",
     "order_no": "0000037462",
     "timestamp": "2026-12-09 23:49:51"
+  },
+  {
+    "mode": "VTS_US_LIVE",
+    "action": "BUY",
+    "code": "IONQ",
+    "name": "아이온큐",
+    "qty": 11,
+    "price": "$31.95",
+    "reason": "미국 AI A등급(83점) · 상승확률 79.7%",
+    "status": "성공",
+    "order_no": "0000037507",
+    "timestamp": "2026-12-09 23:51:23"
   }
 ]
