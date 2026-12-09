@@ -1,6 +1,7 @@
 {
   "_alert_dedup": {
-    "2026-12-09:US:DAILY_CLOSING_REPORT": "05:41:18"
+    "2026-12-09:US:DAILY_CLOSING_REPORT": "05:41:18",
+    "2026-12-09:KR:일일 손실 한도": "14:51:33"
   },
   "_daily_loss_latch": {
     "2026-12-08:KR": "당일 손절 3회 도달(상한 2회) — 금일 장 마감까지 신규 매수 영구 잠금",
@@ -23,11 +24,6 @@
   },
   "453450": {
     "peak_rt": 1.07,
-    "partial_done": false,
-    "sl_strikes": 0
-  },
-  "438700": {
-    "peak_rt": -5.15,
     "partial_done": false,
     "sl_strikes": 0
   }
