@@ -754,5 +754,17 @@
     "status": "성공",
     "order_no": "0000009432",
     "timestamp": "2026-12-09 09:22:11"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "007700",
+    "name": "F&F홀딩스",
+    "qty": 24,
+    "price": 18240,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000011046",
+    "timestamp": "2026-12-09 09:32:21"
   }
 ]
