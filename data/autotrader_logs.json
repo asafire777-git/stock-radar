@@ -994,5 +994,17 @@
     "status": "성공",
     "order_no": "0000031391",
     "timestamp": "2026-12-10 13:50:01"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "212560",
+    "name": "네오오토",
+    "qty": 33,
+    "price": 13440,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0000031511",
+    "timestamp": "2026-12-10 13:52:06"
   }
 ]
