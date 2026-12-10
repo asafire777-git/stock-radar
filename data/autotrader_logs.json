@@ -1078,5 +1078,17 @@
     "status": "성공",
     "order_no": "0000041847",
     "timestamp": "2026-12-11 01:42:38"
+  },
+  {
+    "mode": "VTS_US_LIVE",
+    "action": "BUY",
+    "code": "APP",
+    "name": "앱러빈",
+    "qty": 1,
+    "price": "$446.01",
+    "reason": "미국 AI A등급(82점) · 상승확률 79.2%",
+    "status": "성공",
+    "order_no": "0000042013",
+    "timestamp": "2026-12-11 02:01:26"
   }
 ]
