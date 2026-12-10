@@ -1006,5 +1006,17 @@
     "status": "성공",
     "order_no": "0000031511",
     "timestamp": "2026-12-10 13:52:06"
+  },
+  {
+    "mode": "WS_VTS_US",
+    "action": "TRAILING_STOP",
+    "code": "PLTR",
+    "name": "팔란티어 테크",
+    "qty": 2,
+    "price": "$185.36",
+    "reason": "⚡ 0.1초 트레일링 스탑 (고점 +12.28% → +8.28%)",
+    "status": "성공",
+    "order_no": "0000041421",
+    "timestamp": "2026-12-11 00:58:26"
   }
 ]
