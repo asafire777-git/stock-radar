@@ -946,5 +946,17 @@
     "status": "성공",
     "order_no": "0000007148",
     "timestamp": "2026-12-10 09:12:01"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "004540",
+    "name": "깨끗한나라",
+    "qty": 237,
+    "price": 1915,
+    "reason": "AI S등급(92점) · 상승확률 91.7%",
+    "status": "성공",
+    "order_no": "0000009384",
+    "timestamp": "2026-12-10 09:21:52"
   }
 ]
