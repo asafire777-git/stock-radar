@@ -259,14 +259,98 @@ def format_daily_closing_report(market: str, snap: dict, res: dict, now_kst: dat
     return "\n".join(lines)
 
 
+def _is_openchat_briefing_window(now_kst: datetime) -> bool:
+    """평일 국내 장마감 직후(15:25~15:45 KST) 카카오 오픈채팅 복붙용 공개 시황 발송 창"""
+    wd = now_kst.weekday()
+    hm = now_kst.hour * 100 + now_kst.minute
+    return wd <= 4 and 1525 <= hm <= 1545
+
+
+def format_openchat_closing_briefing(now_kst: datetime) -> str:
+    """
+    카카오 오픈채팅방 일반 채팅창에 5초 만에 복붙할 수 있는 공개용 장마감 AI 퀀트 시황 브리핑 생성
+    (개인 계좌 잔고/매매내역 제외, 개별 종목 매수 리딩 배제 — 순수 공개 지수·거래대금·칼럼 요약)
+    """
+    weekdays = ["월", "화", "수", "목", "금", "토", "일"]
+    wd_s = weekdays[now_kst.weekday()]
+    date_lbl = f"{now_kst.month}/{now_kst.day}({wd_s})"
+
+    # 1. 실시간 마감 코스피·코스닥 지수
+    kr_idx = fetch_kr_intraday_indices()
+    kp_val = kr_idx.get("kospi_val") or "-"
+    kq_val = kr_idx.get("kosdaq_val") or "-"
+    kp_pct = f"{kr_idx['kospi_pct']:+.2f}%" if kr_idx.get("kospi_pct") is not None else "N/A"
+    kq_pct = f"{kr_idx['kosdaq_pct']:+.2f}%" if kr_idx.get("kosdaq_pct") is not None else "N/A"
+
+    # 2. 시장 국면(VIX)
+    regime_line = "보통 (데이터 기준)"
+    try:
+        from src.market_regime import detect_market_regime
+        reg = detect_market_regime()
+        if isinstance(reg, dict) and reg.get("label"):
+            regime_line = f"{reg.get('label')} (VIX {reg.get('vix', '-')})"
+    except Exception:
+        pass
+
+    # 3. 오늘 거래대금·상승 수급 상위 종목 3선 (공개 시장 데이터)
+    leaders_txt = "반도체·전력·AI 관련 거래대금 상위주 중심 순환"
+    try:
+        from src.naver_collector import fetch_top_volume_stocks
+        df_v = fetch_top_volume_stocks(limit=15)
+        if df_v is not None and not df_v.empty:
+            up_df = df_v[df_v["change_rate"] > 0].head(3)
+            pick_df = up_df if len(up_df) >= 2 else df_v.head(3)
+            picks = []
+            for _, r in pick_df.iterrows():
+                nm = str(r.get("name", "")).strip()
+                rt = float(r.get("change_rate", 0.0))
+                if nm:
+                    picks.append(f"{nm}({rt:+.1f}%)")
+            if picks:
+                leaders_txt = " · ".join(picks)
+    except Exception:
+        pass
+
+    # 4. 오늘의 퀀트 공부 칼럼 (1~30편 일자별 자동 순환)
+    col_no = (now_kst.timetuple().tm_yday % 30) + 1
+    col_url = f"https://nstock.kr/columns/{col_no}"
+
+    lines = [
+        "📋 <b>[오픈채팅 복붙용 · 공개 장마감 브리핑]</b> (아래 내용만 복사해 일반 채팅창에 붙여넣기)",
+        "━━━━━━━━━━━━━━",
+        f"📊 [N-Stock 장마감 시황] {date_lbl}",
+        "",
+        f"• 코스피: {kp_val} ({kp_pct})",
+        f"• 코스닥: {kq_val} ({kq_pct})",
+        f"• 글로벌 국면: {regime_line}",
+        f"• 오늘 거래대금 상위 흐름: {leaders_txt}",
+        f"• 오늘의 퀀트 칼럼 #{col_no}: {col_url}",
+        "",
+        "⚡ 내일 관심종목 1초 AI 퀀트 진단 → https://nstock.kr/radar",
+        "※ 본 브리핑은 공개 시장 데이터 요약이며, 특정 종목 매수·매도 권유가 아닙니다.",
+    ]
+    return "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description="N-Stock Phase 2 Unattended Auto-Trading Worker (KIS VTS)")
     parser.add_argument("--live-vts", action="store_true", help="실제 KIS 모의투자(VTS) 주문 전송 (기본은 Dry-Run)")
     parser.add_argument("--force-kr", action="store_true", help="장외 시간에도 국내 스캔 강제 실행")
     parser.add_argument("--force-us", action="store_true", help="장외 시간에도 미국 스캔 강제 실행")
+    parser.add_argument("--test-briefing", action="store_true", help="오픈채팅 복붙용 장마감 시황 초안 출력 테스트")
     args = parser.parse_args()
 
     now_kst = datetime.now(KST)
+    if args.test_briefing:
+        print(format_openchat_closing_briefing(now_kst))
+        return
+
+    # 평일 15:25~15:45 KST 장마감 직후: 오픈채팅방 복붙용 공개 시황 초안을 디스코드로 1일 1회 자동 발송
+    if _is_openchat_briefing_window(now_kst) and _should_send_blocked_only_alert("KR", "OPENCHAT_CLOSING_BRIEFING", now_kst):
+        brief_msg = format_openchat_closing_briefing(now_kst)
+        b_sent = send_telegram_alert(brief_msg)
+        print("📋 오픈채팅 복붙용 장마감 시황 발송:", b_sent)
+
     cfg = load_autotrader_config()
     if cfg.get("kill_switch", False):
         print(f"[{now_kst.strftime('%Y-%m-%d %H:%M:%S KST')}] 🛑 Kill Switch ON — 실행 건너뜀")
