@@ -266,68 +266,213 @@ def _is_openchat_briefing_window(now_kst: datetime) -> bool:
     return wd <= 4 and 1525 <= hm <= 1545
 
 
+def _fmt_eok(val_eok: float) -> str:
+    """거래대금(억원)을 '1조 4,200억' / '7,200억' 형식으로 읽기 쉽게 포맷"""
+    v = int(round(float(val_eok or 0)))
+    if v >= 10000:
+        jo = v // 10000
+        rem = v % 10000
+        return f"{jo}조 {rem:,}억" if rem > 0 else f"{jo}조"
+    return f"{v:,}억"
+
+
+def _fetch_naver_market_extras() -> dict:
+    """네이버 금융 공개 API로 코스피·코스닥 지수/전일대비/투자자 수급 + 원/달러 환율 일괄 조회"""
+    import requests
+    headers = {"User-Agent": "Mozilla/5.0"}
+    out = {
+        "KOSPI": {"val": "-", "diff": "", "pct": None, "per": "-", "for": "-", "ins": "-"},
+        "KOSDAQ": {"val": "-", "diff": "", "pct": None, "per": "-", "for": "-", "ins": "-"},
+        "FX": {"val": "-", "pct": None},
+    }
+    for idx in ("KOSPI", "KOSDAQ"):
+        try:
+            r1 = requests.get(f"https://m.stock.naver.com/api/index/{idx}/basic", headers=headers, timeout=4).json()
+            out[idx]["val"] = str(r1.get("closePrice", "-")).strip()
+            diff_raw = str(r1.get("compareToPreviousClosePrice", "")).strip()
+            pct_raw = r1.get("fluctuationsRatio")
+            if pct_raw is not None:
+                pct_f = float(str(pct_raw).replace(",", "").strip())
+                out[idx]["pct"] = pct_f
+                sign = "+" if pct_f > 0 and not diff_raw.startswith(("+", "-")) else ""
+                out[idx]["diff"] = f"{sign}{diff_raw}p" if diff_raw else ""
+        except Exception:
+            pass
+        try:
+            r2 = requests.get(f"https://m.stock.naver.com/api/index/{idx}/trend", headers=headers, timeout=4).json()
+            out[idx]["per"] = str(r2.get("personalValue", "-")).strip()
+            out[idx]["for"] = str(r2.get("foreignValue", "-")).strip()
+            out[idx]["ins"] = str(r2.get("institutionalValue", "-")).strip()
+        except Exception:
+            pass
+    try:
+        r_fx = requests.get(
+            "https://m.stock.naver.com/front-api/marketIndex/productDetail?category=exchange&reutersCode=FX_USDKRW",
+            headers=headers,
+            timeout=4,
+        ).json()
+        res = r_fx.get("result") or {}
+        if res.get("closePrice"):
+            out["FX"]["val"] = str(res["closePrice"]).strip()
+        if res.get("fluctuationsRatio") is not None:
+            out["FX"]["pct"] = float(str(res["fluctuationsRatio"]).replace(",", "").strip())
+    except Exception:
+        pass
+    return out
+
+
+def _fetch_column_title(col_no: int) -> str:
+    """nstock.kr 칼럼 페이지에서 실제 제목(h1) 추출 (실패 시 기본 제목 반환)"""
+    import re
+    import requests
+    try:
+        r = requests.get(f"https://nstock.kr/columns/{col_no}", timeout=4)
+        if r.status_code == 200:
+            m = re.search(r"<h1[^>]*>(.*?)</h1>", r.text, re.S | re.I)
+            if m:
+                title = re.sub(r"<[^>]+>", "", m.group(1)).strip()
+                if title:
+                    return title
+    except Exception:
+        pass
+    return f"N-Stock 실전 퀀트 투자 칼럼 제 {col_no}편"
+
+
 def format_openchat_closing_briefing(now_kst: datetime) -> str:
     """
-    카카오 오픈채팅방 일반 채팅창에 5초 만에 복붙할 수 있는 공개용 장마감 AI 퀀트 시황 브리핑 생성
-    (개인 계좌 잔고/매매내역 제외, 개별 종목 매수 리딩 배제 — 순수 공개 지수·거래대금·칼럼 요약)
+    카카오 오픈채팅방 일반 채팅창에 바로 복붙할 수 있는 기관급 공개 장마감 AI 퀀트 리포트 생성
+    (개인 계좌 잔고/매매내역 제외, 개별 종목 매수 권유 배제 — 순수 공개 지수·수급·거래대금·퀀트 스코어·칼럼)
     """
     weekdays = ["월", "화", "수", "목", "금", "토", "일"]
     wd_s = weekdays[now_kst.weekday()]
     date_lbl = f"{now_kst.month}/{now_kst.day}({wd_s})"
 
-    # 1. 실시간 마감 코스피·코스닥 지수
-    kr_idx = fetch_kr_intraday_indices()
-    kp_val = kr_idx.get("kospi_val") or "-"
-    kq_val = kr_idx.get("kosdaq_val") or "-"
-    kp_pct = f"{kr_idx['kospi_pct']:+.2f}%" if kr_idx.get("kospi_pct") is not None else "N/A"
-    kq_pct = f"{kr_idx['kosdaq_pct']:+.2f}%" if kr_idx.get("kosdaq_pct") is not None else "N/A"
+    # 1. 지수 + 환율 + 투자자별 수급
+    mkt = _fetch_naver_market_extras()
+    kp, kq, fx = mkt["KOSPI"], mkt["KOSDAQ"], mkt["FX"]
+    kp_pct_s = f"{kp['pct']:+.2f}%" if kp["pct"] is not None else "N/A"
+    kq_pct_s = f"{kq['pct']:+.2f}%" if kq["pct"] is not None else "N/A"
+    kp_diff_s = f" / {kp['diff']}" if kp["diff"] else ""
+    kq_diff_s = f" / {kq['diff']}" if kq["diff"] else ""
+    fx_pct_s = f" ({fx['pct']:+.2f}%)" if fx["pct"] is not None else ""
 
-    # 2. 시장 국면(VIX)
+    def _dual_badge(f_str: str, i_str: str) -> str:
+        return " ★쌍끌이" if (str(f_str).startswith("+") and str(i_str).startswith("+")) else ""
+
+    kp_badge = _dual_badge(kp["for"], kp["ins"])
+    kq_badge = _dual_badge(kq["for"], kq["ins"])
+
+    # 2. 글로벌 VIX 국면
     regime_line = "보통 (데이터 기준)"
+    vix_val = None
     try:
         from src.market_regime import detect_market_regime
         reg = detect_market_regime()
         if isinstance(reg, dict) and reg.get("label"):
-            regime_line = f"{reg.get('label')} (VIX {reg.get('vix', '-')})"
+            vix_val = reg.get("vix")
+            regime_line = f"{reg.get('label')} (VIX {vix_val if vix_val is not None else '-'})"
     except Exception:
         pass
 
-    # 3. 오늘 거래대금·상승 수급 상위 종목 3선 (공개 시장 데이터)
-    leaders_txt = "반도체·전력·AI 관련 거래대금 상위주 중심 순환"
+    # 3. 거래대금 TOP 5 주도주 & 거래대금 100억+ 급등 모멘텀 TOP 3
+    vol_lines = []
+    mom_lines = []
     try:
-        from src.naver_collector import fetch_top_volume_stocks
-        df_v = fetch_top_volume_stocks(limit=15)
+        from src.naver_collector import fetch_top_volume_stocks, fetch_top_rising_stocks
+        df_v = fetch_top_volume_stocks(limit=8)
         if df_v is not None and not df_v.empty:
-            up_df = df_v[df_v["change_rate"] > 0].head(3)
-            pick_df = up_df if len(up_df) >= 2 else df_v.head(3)
-            picks = []
-            for _, r in pick_df.iterrows():
+            for _, r in df_v.head(5).iterrows():
+                nm = str(r.get("name", "")).strip()
+                px = int(float(r.get("price", 0)))
+                rt = float(r.get("change_rate", 0.0))
+                tv = _fmt_eok(r.get("trade_value_억", 0))
+                if nm:
+                    vol_lines.append(f"• {nm} {px:,}원 ({rt:+.1f}% · {tv})")
+        df_r = fetch_top_rising_stocks(limit=35)
+        if df_r is not None and not df_r.empty:
+            real_up = df_r[df_r["trade_value_억"] >= 100].head(3)
+            if real_up.empty:
+                real_up = df_r.head(3)
+            for _, r in real_up.iterrows():
                 nm = str(r.get("name", "")).strip()
                 rt = float(r.get("change_rate", 0.0))
+                tv = _fmt_eok(r.get("trade_value_억", 0))
                 if nm:
-                    picks.append(f"{nm}({rt:+.1f}%)")
-            if picks:
-                leaders_txt = " · ".join(picks)
+                    mom_lines.append(f"• {nm} {rt:+.1f}% (거래대금 {tv})")
     except Exception:
         pass
 
-    # 4. 오늘의 퀀트 공부 칼럼 (1~30편 일자별 자동 순환)
+    # 4. N-Stock AI 60일 퀀트 스코어 상위 관측 TOP 3 (실측 연산)
+    quant_lines = []
+    try:
+        cands = scan_krx_candidates_headless()
+        for c in (cands or [])[:3]:
+            nm = str(c.get("name", "")).strip()
+            sc = int(round(float(c.get("total_score", 0))))
+            gr = str(c.get("grade", "B"))
+            prob = float(c.get("upside_prob", 0.0))
+            chg = float(c.get("change_rate", 0.0))
+            if nm:
+                quant_lines.append(f"• {nm} ({chg:+.1f}%) — 퀀트 {sc}점({gr}등급) · AI상승확률 {prob:.0f}%")
+    except Exception:
+        pass
+
+    # 5. 오늘의 AI 시황 한 줄 해석 & 내일 체크포인트
+    kp_p = kp["pct"] if kp["pct"] is not None else 0.0
+    kq_p = kq["pct"] if kq["pct"] is not None else 0.0
+    if kp_p >= 1.0 and kq_p >= 1.0:
+        summary_note = "코스피·코스닥 동반 강세 마감! 거래대금 상위 대형주와 모멘텀주로 매수세가 확산됐습니다."
+        next_tip = "내일 시초가 갭상승 추격보다 5일선 지지·거래대금 유지 여부를 우선 점검하세요."
+    elif kp_p <= -1.5 or kq_p <= -2.0:
+        summary_note = "지수 급락에 따른 투매성 변동성 확대 구간입니다. 무리한 저가 매수보다 현금 방어가 핵심입니다."
+        next_tip = "내일 오전 외인·기관 수급 반전 여부와 지수 저점 지지 확인 후 분할 접근을 권장합니다."
+    elif kp_badge or kq_badge:
+        summary_note = "외국인·기관 쌍끌이 매수세가 유입되며 종목별 차별화 장세가 전개됐습니다."
+        next_tip = "지수 전체보다 외인·기관 수급이 연속 유입되는 주도 섹터 위주로 압축 점검하세요."
+    else:
+        summary_note = "지수 혼조 속 거래대금이 집중되는 소수 주도 테마 중심의 순환매 장세였습니다."
+        next_tip = "돌파 매수보다 거래대금 1,000억 이상 수급 우위 종목의 눌림목 구간을 주목하세요."
+
+    # 6. 오늘의 퀀트 필독 칼럼 (실제 제목 + URL)
     col_no = (now_kst.timetuple().tm_yday % 30) + 1
+    col_title = _fetch_column_title(col_no)
     col_url = f"https://nstock.kr/columns/{col_no}"
 
     lines = [
-        "📋 <b>[오픈채팅 복붙용 · 공개 장마감 브리핑]</b> (아래 내용만 복사해 일반 채팅창에 붙여넣기)",
+        "📋 <b>[오픈채팅 복붙용 · 공개 장마감 리포트]</b> (점선 아래 복사 → 일반 채팅창 붙여넣기)",
         "━━━━━━━━━━━━━━",
-        f"📊 [N-Stock 장마감 시황] {date_lbl}",
+        f"📊 [N-Stock AI 퀀트 장마감 리포트] {date_lbl}",
         "",
-        f"• 코스피: {kp_val} ({kp_pct})",
-        f"• 코스닥: {kq_val} ({kq_pct})",
+        "1️⃣ 지수 · 거시 지표",
+        f"• 코스피: {kp['val']} ({kp_pct_s}{kp_diff_s})",
+        f"• 코스닥: {kq['val']} ({kq_pct_s}{kq_diff_s})",
+        f"• 원/달러 환율: {fx['val']}원{fx_pct_s}",
         f"• 글로벌 국면: {regime_line}",
-        f"• 오늘 거래대금 상위 흐름: {leaders_txt}",
-        f"• 오늘의 퀀트 칼럼 #{col_no}: {col_url}",
         "",
-        "⚡ 내일 관심종목 1초 AI 퀀트 진단 → https://nstock.kr/radar",
-        "※ 본 브리핑은 공개 시장 데이터 요약이며, 특정 종목 매수·매도 권유가 아닙니다.",
+        "2️⃣ 투자자별 수급 (잠정 · 억원)",
+        f"• 코스피: 개인 {kp['per']} | 외인 {kp['for']} | 기관 {kp['ins']}{kp_badge}",
+        f"• 코스닥: 개인 {kq['per']} | 외인 {kq['for']} | 기관 {kq['ins']}{kq_badge}",
+    ]
+    if vol_lines:
+        lines += ["", "3️⃣ 거래대금 TOP 5 주도주"] + vol_lines
+    if mom_lines:
+        lines += ["", "4️⃣ 거래대금 100억+ 급등 모멘텀 TOP 3"] + mom_lines
+    if quant_lines:
+        lines += ["", "5️⃣ N-Stock AI 퀀트 스코어 상위 관측 TOP 3"] + quant_lines
+    lines += [
+        "",
+        "6️⃣ 오늘의 AI 시황 요약 & 내일 체크포인트",
+        f"• {summary_note}",
+        f"• 체크: {next_tip}",
+        "",
+        f"📚 오늘의 퀀트 필독 칼럼 (#{col_no})",
+        f"• {col_title}",
+        f"👉 {col_url}",
+        "",
+        "⚡ 내일 관심종목 1초 AI 퀀트 무료 진단",
+        "👉 https://nstock.kr/radar",
+        "",
+        "※ 본 리포트는 공개 시장 데이터 기반 통계 요약이며, 특정 종목 매수·매도 권유가 아닙니다.",
     ]
     return "\n".join(lines)
 
