@@ -1090,5 +1090,17 @@
     "status": "성공",
     "order_no": "0000042013",
     "timestamp": "2026-12-11 02:01:26"
+  },
+  {
+    "mode": "WS_VTS_US",
+    "action": "TRAILING_STOP",
+    "code": "APP",
+    "name": "앱러빈",
+    "qty": 1,
+    "price": "$442.27",
+    "reason": "⚡ 0.1초 트레일링 스탑 (고점 +11.81% → +-0.29%)",
+    "status": "성공",
+    "order_no": "0000042031",
+    "timestamp": "2026-12-11 02:03:16"
   }
 ]
