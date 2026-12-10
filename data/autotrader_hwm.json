@@ -9,12 +9,12 @@
     "2026-12-08:US": "당일 손절 2회 도달(상한 2회) — 금일 장 마감까지 신규 매수 영구 잠금"
   },
   "CRWD": {
-    "peak_rt": -4.85,
+    "peak_rt": -4.79,
     "partial_done": false,
     "sl_strikes": 0
   },
   "IONQ": {
-    "peak_rt": -1.94,
+    "peak_rt": -1.02,
     "partial_done": false,
     "sl_strikes": 0
   },
@@ -24,7 +24,7 @@
     "sl_strikes": 0
   },
   "PLTR": {
-    "peak_rt": 8.25,
+    "peak_rt": 9.88,
     "partial_done": false,
     "sl_strikes": 0
   },
