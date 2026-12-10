@@ -934,5 +934,17 @@
     "status": "성공",
     "order_no": "0000006225",
     "timestamp": "2026-12-10 09:07:54"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "389500",
+    "name": "에스비비테크",
+    "qty": 8,
+    "price": 50700,
+    "reason": "AI S등급(90점) · 상승확률 89.9%",
+    "status": "성공",
+    "order_no": "0000007148",
+    "timestamp": "2026-12-10 09:12:01"
   }
 ]
