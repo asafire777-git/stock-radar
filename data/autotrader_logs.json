@@ -982,5 +982,17 @@
     "status": "성공",
     "order_no": "0000014849",
     "timestamp": "2026-12-10 10:02:15"
+  },
+  {
+    "mode": "WS_VTS_KR",
+    "action": "TRAILING_STOP",
+    "code": "437730",
+    "name": "삼현",
+    "qty": 6,
+    "price": "81,800원",
+    "reason": "⚡ 0.1초 트레일링 스탑 (고점 +13.07% → +9.07%)",
+    "status": "성공",
+    "order_no": "0000031391",
+    "timestamp": "2026-12-10 13:50:01"
   }
 ]
