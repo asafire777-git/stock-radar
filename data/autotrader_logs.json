@@ -970,5 +970,17 @@
     "status": "성공",
     "order_no": "0000013396",
     "timestamp": "2026-12-10 09:49:32"
+  },
+  {
+    "mode": "VTS_LIVE",
+    "action": "BUY",
+    "code": "437730",
+    "name": "삼현",
+    "qty": 6,
+    "price": 75000,
+    "reason": "AI S등급(92점) · 상승확률 91.7%",
+    "status": "성공",
+    "order_no": "0000014849",
+    "timestamp": "2026-12-10 10:02:15"
   }
 ]
