@@ -362,15 +362,17 @@ def format_openchat_closing_briefing(now_kst: datetime) -> str:
     kp_badge = _dual_badge(kp["for"], kp["ins"])
     kq_badge = _dual_badge(kq["for"], kq["ins"])
 
-    # 2. 글로벌 VIX 국면
-    regime_line = "보통 (데이터 기준)"
+    # 2. 글로벌 VIX 국면 (카톡 PC 깨짐 방지를 위해 이모지 제거한 깔끔한 텍스트 추출)
+    import re
+    regime_line = "중립 (데이터 기준)"
     vix_val = None
     try:
         from src.market_regime import detect_market_regime
         reg = detect_market_regime()
         if isinstance(reg, dict) and reg.get("label"):
             vix_val = reg.get("vix")
-            regime_line = f"{reg.get('label')} (VIX {vix_val if vix_val is not None else '-'})"
+            clean_lbl = re.sub(r"[^\w\s·()가-힣+\-/%]", "", str(reg.get("label", ""))).strip()
+            regime_line = f"{clean_lbl} (VIX {vix_val if vix_val is not None else '-'})"
     except Exception:
         pass
 
@@ -383,11 +385,10 @@ def format_openchat_closing_briefing(now_kst: datetime) -> str:
         if df_v is not None and not df_v.empty:
             for _, r in df_v.head(5).iterrows():
                 nm = str(r.get("name", "")).strip()
-                px = int(float(r.get("price", 0)))
                 rt = float(r.get("change_rate", 0.0))
                 tv = _fmt_eok(r.get("trade_value_억", 0))
                 if nm:
-                    vol_lines.append(f"• {nm} {px:,}원 ({rt:+.1f}% · {tv})")
+                    vol_lines.append(f"- {nm} ({rt:+.1f}% / {tv})")
         df_r = fetch_top_rising_stocks(limit=35)
         if df_r is not None and not df_r.empty:
             real_up = df_r[df_r["trade_value_억"] >= 100].head(3)
@@ -398,7 +399,7 @@ def format_openchat_closing_briefing(now_kst: datetime) -> str:
                 rt = float(r.get("change_rate", 0.0))
                 tv = _fmt_eok(r.get("trade_value_억", 0))
                 if nm:
-                    mom_lines.append(f"• {nm} {rt:+.1f}% (거래대금 {tv})")
+                    mom_lines.append(f"- {nm} ({rt:+.1f}% / {tv})")
     except Exception:
         pass
 
@@ -413,7 +414,7 @@ def format_openchat_closing_briefing(now_kst: datetime) -> str:
             prob = float(c.get("upside_prob", 0.0))
             chg = float(c.get("change_rate", 0.0))
             if nm:
-                quant_lines.append(f"• {nm} ({chg:+.1f}%) — 퀀트 {sc}점({gr}등급) · AI상승확률 {prob:.0f}%")
+                quant_lines.append(f"- {nm} ({chg:+.1f}%) | {sc}점({gr}) · AI확률 {prob:.0f}%")
     except Exception:
         pass
 
@@ -421,14 +422,14 @@ def format_openchat_closing_briefing(now_kst: datetime) -> str:
     kp_p = kp["pct"] if kp["pct"] is not None else 0.0
     kq_p = kq["pct"] if kq["pct"] is not None else 0.0
     if kp_p >= 1.0 and kq_p >= 1.0:
-        summary_note = "코스피·코스닥 동반 강세 마감! 거래대금 상위 대형주와 모멘텀주로 매수세가 확산됐습니다."
-        next_tip = "내일 시초가 갭상승 추격보다 5일선 지지·거래대금 유지 여부를 우선 점검하세요."
+        summary_note = "코스피·코스닥 동반 강세 마감. 거래대금 상위 대형주와 모멘텀주로 매수세가 확산됐습니다."
+        next_tip = "내일 시초가 추격보다 5일선 지지·거래대금 유지 여부를 우선 점검하세요."
     elif kp_p <= -1.5 or kq_p <= -2.0:
-        summary_note = "지수 급락에 따른 투매성 변동성 확대 구간입니다. 무리한 저가 매수보다 현금 방어가 핵심입니다."
-        next_tip = "내일 오전 외인·기관 수급 반전 여부와 지수 저점 지지 확인 후 분할 접근을 권장합니다."
+        summary_note = "지수 급락으로 변동성이 확대된 구간입니다. 무리한 저가 매수보다 현금 방어가 핵심입니다."
+        next_tip = "내일 오전 외인·기관 수급 반전과 저점 지지 확인 후 분할 접근을 권장합니다."
     elif kp_badge or kq_badge:
         summary_note = "외국인·기관 쌍끌이 매수세가 유입되며 종목별 차별화 장세가 전개됐습니다."
-        next_tip = "지수 전체보다 외인·기관 수급이 연속 유입되는 주도 섹터 위주로 압축 점검하세요."
+        next_tip = "외인·기관 수급이 연속 유입되는 주도 섹터 위주로 압축 점검하세요."
     else:
         summary_note = "지수 혼조 속 거래대금이 집중되는 소수 주도 테마 중심의 순환매 장세였습니다."
         next_tip = "돌파 매수보다 거래대금 1,000억 이상 수급 우위 종목의 눌림목 구간을 주목하세요."
@@ -439,40 +440,40 @@ def format_openchat_closing_briefing(now_kst: datetime) -> str:
     col_url = f"https://nstock.kr/columns/{col_no}"
 
     lines = [
-        "📋 <b>[오픈채팅 복붙용 · 공개 장마감 리포트]</b> (점선 아래 복사 → 일반 채팅창 붙여넣기)",
-        "━━━━━━━━━━━━━━",
-        f"📊 [N-Stock AI 퀀트 장마감 리포트] {date_lbl}",
+        "<b>[오픈채팅 복붙용 · 공개 장마감 리포트]</b> (점선 아래 복사 → 카톡 일반 채팅창 붙여넣기)",
+        "──────────────",
+        f"[N-Stock AI 퀀트 장마감 리포트] {date_lbl}",
         "",
-        "1️⃣ 지수 · 거시 지표",
-        f"• 코스피: {kp['val']} ({kp_pct_s}{kp_diff_s})",
-        f"• 코스닥: {kq['val']} ({kq_pct_s}{kq_diff_s})",
-        f"• 원/달러 환율: {fx['val']}원{fx_pct_s}",
-        f"• 글로벌 국면: {regime_line}",
+        "■ 1. 지수 · 거시 지표",
+        f"- 코스피: {kp['val']} ({kp_pct_s}{kp_diff_s})",
+        f"- 코스닥: {kq['val']} ({kq_pct_s}{kq_diff_s})",
+        f"- 원/달러: {fx['val']}원{fx_pct_s}",
+        f"- 시장국면: {regime_line}",
         "",
-        "2️⃣ 투자자별 수급 (잠정 · 억원)",
-        f"• 코스피: 개인 {kp['per']} | 외인 {kp['for']} | 기관 {kp['ins']}{kp_badge}",
-        f"• 코스닥: 개인 {kq['per']} | 외인 {kq['for']} | 기관 {kq['ins']}{kq_badge}",
+        "■ 2. 투자자별 수급 (잠정 · 억원)",
+        f"- 코스피: 개인 {kp['per']} / 외인 {kp['for']} / 기관 {kp['ins']}{kp_badge}",
+        f"- 코스닥: 개인 {kq['per']} / 외인 {kq['for']} / 기관 {kq['ins']}{kq_badge}",
     ]
     if vol_lines:
-        lines += ["", "3️⃣ 거래대금 TOP 5 주도주"] + vol_lines
+        lines += ["", "■ 3. 거래대금 TOP 5 주도주"] + vol_lines
     if mom_lines:
-        lines += ["", "4️⃣ 거래대금 100억+ 급등 모멘텀 TOP 3"] + mom_lines
+        lines += ["", "■ 4. 거래대금 100억+ 급등 모멘텀 TOP 3"] + mom_lines
     if quant_lines:
-        lines += ["", "5️⃣ N-Stock AI 퀀트 스코어 상위 관측 TOP 3"] + quant_lines
+        lines += ["", "■ 5. AI 퀀트 스코어 상위 관측 TOP 3"] + quant_lines
     lines += [
         "",
-        "6️⃣ 오늘의 AI 시황 요약 & 내일 체크포인트",
-        f"• {summary_note}",
-        f"• 체크: {next_tip}",
+        "■ 6. AI 시황 요약 & 내일 체크포인트",
+        f"- {summary_note}",
+        f"- 체크: {next_tip}",
         "",
-        f"📚 오늘의 퀀트 필독 칼럼 (#{col_no})",
-        f"• {col_title}",
-        f"👉 {col_url}",
+        f"▶ 오늘의 퀀트 필독 칼럼 (#{col_no})",
+        f"{col_title}",
+        col_url,
         "",
-        "⚡ 내일 관심종목 1초 AI 퀀트 무료 진단",
-        "👉 https://nstock.kr/radar",
+        "▶ 내일 관심종목 1초 AI 퀀트 무료 진단",
+        "https://nstock.kr/radar",
         "",
-        "※ 본 리포트는 공개 시장 데이터 기반 통계 요약이며, 특정 종목 매수·매도 권유가 아닙니다.",
+        "※ 본 리포트는 공개 시장 데이터 통계 요약이며, 특정 종목 매수·매도 권유가 아닙니다.",
     ]
     return "\n".join(lines)
 
