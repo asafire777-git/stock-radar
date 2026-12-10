@@ -1268,8 +1268,7 @@ def render_landing_page(is_dark: bool):
     st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
     _, col_k_btn1, col_k_btn2, _ = st.columns([1.5, 2.5, 2.5, 1.5])
     with col_k_btn1:
-        if st.button("📖 16편 전편 웹 칼럼 읽기 (새 창)", key="btn_lp_open_web_columns", use_container_width=True):
-            st.html('<script>window.open("/columns/", "_blank");</script>')
+        st.link_button("📖 30편 전편 웹 칼럼 읽기 (새 창)", "https://nstock.kr/columns/", use_container_width=True)
     with col_k_btn2:
         if st.button("📊 대시보드에서 전편 열람하기", key="btn_lp_open_dash_archive", use_container_width=True):
             st.session_state["matrix_intro_transition"] = True

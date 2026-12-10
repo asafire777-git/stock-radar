@@ -34,8 +34,8 @@ Stock Radar(이하 "서비스")가 제공하는 모든 실시간 급등 순위, 
 
 @st.dialog("🔒 개인정보처리방침 (Privacy Policy)", width="large")
 def show_privacy_dialog(is_dark: bool = False):
-    """구글 애드센스 쿠키 규정 준수 개인정보처리방침 모달"""
-    st.info("🔒 **Stock Radar 개인정보처리방침 (구글 애드센스 쿠키 규정 준수)**")
+    """개인정보처리방침 모달"""
+    st.info("🔒 **N-Stock (Stock Radar) 개인정보처리방침**")
     st.caption("시행일자: 2026년 9월 28일")
     st.markdown("""
 ### 1. 수집하는 개인정보 항목
@@ -43,12 +43,10 @@ def show_privacy_dialog(is_dark: bool = False):
 - **자동 생성 수집**: 접속 IP 주소, 브라우저 쿠키(Cookie), 기기 및 브라우저 정보, 방문 일시 및 서비스 이용 기록
 - **회원 로그인 시**: 소셜 로그인 식별자(ID, 이메일, 프로필명)
 
-### 2. 구글 애드센스(Google AdSense) 및 제3자 쿠키 운영 방침 (필수 고지)
-본 웹사이트는 고품질의 무료 금융 및 퀀트 데이터를 이용자에게 지속적으로 제공하기 위해 Google AdSense를 비롯한 제3자 온라인 광고 프로그램을 운영합니다.
-- Google을 포함한 제3자 광고 사업자는 사용자가 본 웹사이트 또는 다른 웹사이트를 방문한 과거 기록을 바탕으로 광고를 게재하기 위해 쿠키(Cookie)를 사용합니다.
-- Google의 광고 쿠키(DART Cookie 등) 사용을 통해 Google 및 파트너사는 사용자의 방문 기록을 기반으로 유용한 맞춤형 광고를 제공할 수 있습니다.
-- 사용자는 [Google 광고 설정](https://www.google.com/settings/ads)을 방문하여 언제든지 맞춤형 광고 게재를 비활성화할 수 있습니다.
-- 또한 [www.aboutads.info](https://www.aboutads.info)를 방문하여 제3자 공급업체의 맞춤형 광고용 쿠키 사용을 선택 해제할 수 있습니다.
+### 2. 쿠키(Cookie) 및 서비스 분석·제휴 링크 운영 방침
+본 웹사이트는 무료 금융·퀀트 데이터를 지속적으로 제공하기 위해 익명 트래픽 통계 분석(Google Analytics 4) 및 일부 추천 영역의 제휴 마케팅 링크(애드픽 등)를 운영합니다.
+- 로그인 세션 유지 및 접속 통계 분석을 위해 브라우저 쿠키 및 로컬 스토리지를 사용합니다.
+- 사용자는 웹 브라우저 설정을 통해 쿠키 저장을 거부하거나 삭제할 수 있습니다.
 
 ### 3. 개인정보의 보유 및 파기
 회원 탈퇴 요청 시 또는 개인정보 수집 목적이 달성된 경우 지체 없이 해당 정보를 영구 파기합니다.
@@ -117,7 +115,7 @@ def render_footer_legal_bar(is_dark: bool = False, key_prefix: str = ""):
     copyright_color = "#64748B" if is_dark else "#94A3B8"
     st.html(f"""
     <div style="text-align:center; padding:14px 0 6px 0; font-size:0.75rem; color:{copyright_color};">
-        <span>© 2026 Stock Radar AI Analytics Lab. All rights reserved. · Google AdSense Compliance Verified</span>
+        <span>© 2026 N-Stock (Stock Radar AI Analytics Lab). All rights reserved. · 공식 문의: contact@nstock.kr</span>
     </div>
     """)
 

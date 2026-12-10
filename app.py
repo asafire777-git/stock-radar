@@ -1243,43 +1243,87 @@ with st.sidebar:
                     try {{ window.top.postMessage(msg, '*'); }} catch(e) {{}}
                     try {{ window.parent.postMessage(msg, '*'); }} catch(e) {{}}
 
-                    var pdoc = window.parent.document;
+                    var pwin = window.parent;
+                    var pdoc = pwin.document;
                     if (!pdoc || !pdoc.body) return;
 
-                    function getScrollTargets() {{
-                        var arr = [];
-                        var sels = [
-                            '[data-testid="stMain"]',
-                            'section.main',
-                            '[data-testid="stAppViewContainer"]',
-                            '[data-testid="stDialog"] [role="dialog"]',
-                            '[data-testid="stDialog"] [data-testid="stVerticalBlock"]',
-                            '[data-baseweb="modal"] [role="dialog"]'
-                        ];
-                        sels.forEach(function(sel) {{
-                            pdoc.querySelectorAll(sel).forEach(function(el) {{
-                                if (el && arr.indexOf(el) === -1) arr.push(el);
-                            }});
-                        }});
-                        return arr;
+                    // 2. window.parent 본체 DOM에 영구 스크롤 엔진 직접 설치 (Streamlit iframe 재렌더 시 클릭 무반응 버그 원천 차단)
+                    if (!pdoc.getElementById('nstock-parent-top-engine-v2')) {{
+                        var eng = pdoc.createElement('script');
+                        eng.id = 'nstock-parent-top-engine-v2';
+                        eng.textContent = `
+                        (function() {{
+                            function collectScrollables() {{
+                                var out = [];
+                                var sels = [
+                                    '[data-testid="stMain"]',
+                                    'section.main',
+                                    '[data-testid="stAppViewContainer"]',
+                                    '[data-testid="stDialog"] [role="dialog"]',
+                                    '[data-testid="stDialog"] [data-testid="stVerticalBlock"]',
+                                    '[data-baseweb="modal"] [role="dialog"]'
+                                ];
+                                sels.forEach(function(sel) {{
+                                    document.querySelectorAll(sel).forEach(function(el) {{
+                                        if (el && out.indexOf(el) === -1) out.push(el);
+                                    }});
+                                }});
+                                // Streamlit 내부 동적 스크롤 래퍼까지 전수 포착
+                                document.querySelectorAll('div, section, main').forEach(function(el) {{
+                                    if (el && el.scrollTop > 0 && out.indexOf(el) === -1) out.push(el);
+                                }});
+                                return out;
+                            }}
+
+                            window.__nstockScrollAllTop = function(smooth) {{
+                                var behavior = smooth ? 'smooth' : 'auto';
+                                collectScrollables().forEach(function(el) {{
+                                    try {{ el.scrollTo({{ top: 0, behavior: behavior }}); }} catch(e) {{ el.scrollTop = 0; }}
+                                }});
+                                try {{ window.scrollTo({{ top: 0, behavior: behavior }}); }} catch(e) {{ window.scrollTo(0, 0); }}
+                                try {{ if (document.documentElement) document.documentElement.scrollTop = 0; }} catch(e) {{}}
+                                try {{ if (document.body) document.body.scrollTop = 0; }} catch(e) {{}}
+                            }};
+
+                            function getMaxScroll() {{
+                                var m = window.pageYOffset || window.scrollY || 0;
+                                if (document.documentElement && document.documentElement.scrollTop > m) m = document.documentElement.scrollTop;
+                                collectScrollables().forEach(function(el) {{
+                                    if (el.scrollTop > m) m = el.scrollTop;
+                                }});
+                                return m;
+                            }}
+
+                            function syncBtn() {{
+                                var btn = document.getElementById('nstock-floating-top-btn');
+                                if (!btn) return;
+                                if (getMaxScroll() > 220) {{
+                                    btn.style.opacity = '1';
+                                    btn.style.transform = 'translateY(0)';
+                                    btn.style.pointerEvents = 'auto';
+                                }} else {{
+                                    btn.style.opacity = '0';
+                                    btn.style.transform = 'translateY(14px)';
+                                    btn.style.pointerEvents = 'none';
+                                }}
+                            }}
+
+                            window.__nstockSyncTopBtn = syncBtn;
+                            document.addEventListener('scroll', syncBtn, true);
+                            window.addEventListener('scroll', syncBtn, {{ passive: true }});
+                            setInterval(syncBtn, 700);
+                        }})();
+                        `;
+                        (pdoc.head || pdoc.body).appendChild(eng);
                     }}
 
-                    function scrollAllTop(smooth) {{
-                        var behavior = smooth ? 'smooth' : 'auto';
-                        getScrollTargets().forEach(function(el) {{
-                            try {{ el.scrollTo({{ top: 0, behavior: behavior }}); }} catch(e) {{ el.scrollTop = 0; }}
-                        }});
-                        try {{ window.parent.scrollTo({{ top: 0, behavior: behavior }}); }} catch(e) {{}}
+                    if ({_do_scroll_js} && typeof pwin.__nstockScrollAllTop === 'function') {{
+                        pwin.__nstockScrollAllTop(false);
+                        setTimeout(function() {{ pwin.__nstockScrollAllTop(false); }}, 120);
+                        setTimeout(function() {{ pwin.__nstockScrollAllTop(false); }}, 360);
                     }}
 
-                    // 2. 메뉴 전환 시 화면 하단으로 튀는 버그 방지 (즉시 + 마운트 후 2중 최상단 고정)
-                    if ({_do_scroll_js}) {{
-                        scrollAllTop(false);
-                        setTimeout(function() {{ scrollAllTop(false); }}, 120);
-                        setTimeout(function() {{ scrollAllTop(false); }}, 360);
-                    }}
-
-                    // 3. 모든 메뉴 공통 플로팅 TOP 액션 버튼 주입 (스크롤 260px 이상 시 부드럽게 등장)
+                    // 3. 모든 메뉴 공통 플로팅 TOP 액션 버튼 주입 (부모 본체 핸들러에 직접 연결)
                     var btnId = 'nstock-floating-top-btn';
                     var btn = pdoc.getElementById(btnId);
                     if (!btn) {{
@@ -1312,52 +1356,13 @@ with st.sidebar:
                             'pointer-events:none',
                             'transition:opacity 0.22s ease, transform 0.22s ease, box-shadow 0.2s ease'
                         ].join(';');
-                        btn.onmouseenter = function() {{
-                            btn.style.transform = 'translateY(-2px)';
-                            btn.style.boxShadow = '0 12px 26px rgba(37,99,235,0.52)';
-                        }};
-                        btn.onmouseleave = function() {{
-                            btn.style.transform = 'translateY(0)';
-                            btn.style.boxShadow = '0 8px 22px rgba(37,99,235,0.38)';
-                        }};
-                        btn.onclick = function() {{ scrollAllTop(true); }};
+                        btn.setAttribute('onclick', 'if(window.__nstockScrollAllTop){{window.__nstockScrollAllTop(true);}}');
                         pdoc.body.appendChild(btn);
+                    }} else {{
+                        btn.style.background = '{_btn_bg}';
+                        btn.setAttribute('onclick', 'if(window.__nstockScrollAllTop){{window.__nstockScrollAllTop(true);}}');
                     }}
-
-                    function updateBtnVisibility() {{
-                        var maxScroll = window.parent.scrollY || 0;
-                        getScrollTargets().forEach(function(el) {{
-                            if (el.scrollTop > maxScroll) maxScroll = el.scrollTop;
-                        }});
-                        if (maxScroll > 260) {{
-                            btn.style.opacity = '1';
-                            btn.style.transform = 'translateY(0)';
-                            btn.style.pointerEvents = 'auto';
-                        }} else {{
-                            btn.style.opacity = '0';
-                            btn.style.transform = 'translateY(14px)';
-                            btn.style.pointerEvents = 'none';
-                        }}
-                    }}
-
-                    function bindAllScrolls() {{
-                        getScrollTargets().forEach(function(el) {{
-                            if (!el._nstockScrollBound) {{
-                                el.addEventListener('scroll', updateBtnVisibility, {{ passive: true }});
-                                el._nstockScrollBound = true;
-                            }}
-                        }});
-                    }}
-                    bindAllScrolls();
-                    if (!window.parent._nstockScrollBound) {{
-                        window.parent.addEventListener('scroll', updateBtnVisibility, {{ passive: true }});
-                        window.parent._nstockScrollBound = true;
-                        setInterval(function() {{
-                            bindAllScrolls();
-                            updateBtnVisibility();
-                        }}, 900);
-                    }}
-                    updateBtnVisibility();
+                    if (typeof pwin.__nstockSyncTopBtn === 'function') pwin.__nstockSyncTopBtn();
                 }} catch(err) {{}}
             }})();
             </script>
