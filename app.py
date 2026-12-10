@@ -5992,19 +5992,30 @@ def render_diagnosis_tab_view(all_stocks_df, code_map, is_dark):
             query_to_run = trigger_q or (user_q.strip() if submit_q and user_q.strip() else None)
 
             if query_to_run:
-                with st.spinner(f"🤖 Gemini 4 Argon이 '{target_name}'의 퀀트 데이터와 시장 컨텍스트를 심층 추론 중입니다..."):
-                    stock_ctx = {
-                        "name": target_name,
-                        "code": target_code,
-                        "market": mkt_name,
-                        "price": f"${curr_price:.2f}" if is_ovs else f"{curr_price:,}원",
-                        "change_rate": f"{change_rate:+.2f}",
-                        "health_score": vitals_data.get("health_score", 70),
-                        "health_grade": vitals_data.get("health_grade", "B"),
-                    }
-                    ans = answer_stock_question_with_argon(query_to_run, stock_context=stock_ctx)
-                    st.session_state[f"argon_ans_{target_code}"] = ans
-                    st.rerun()
+                _is_adm_q = bool(st.session_state.get("is_admin_mode", False))
+                _is_mem_q = bool(is_google_authenticated())
+                _q_limit = 9999 if _is_adm_q else (20 if _is_mem_q else 5)
+                _q_used = int(st.session_state.get("argon_session_q_count", 0))
+                if _q_used >= _q_limit:
+                    if not _is_mem_q:
+                        st.warning("🔒 비회원 무료 질문 한도(세션당 5회)에 도달했습니다. 좌측 사이드바에서 **구글 1초 무료 로그인**하시면 **20회**까지 바로 이어서 질문하실 수 있습니다!")
+                    else:
+                        st.warning(f"🔒 현재 세션 질문 한도({_q_limit}회)에 도달했습니다. 잠시 후 새로 접속하시거나 다른 퀀트 메뉴를 이용해 주세요.")
+                else:
+                    st.session_state["argon_session_q_count"] = _q_used + 1
+                    with st.spinner(f"🤖 Gemini 4 Argon이 '{target_name}'의 퀀트 데이터와 시장 컨텍스트를 심층 추론 중입니다..."):
+                        stock_ctx = {
+                            "name": target_name,
+                            "code": target_code,
+                            "market": mkt_name,
+                            "price": f"${curr_price:.2f}" if is_ovs else f"{curr_price:,}원",
+                            "change_rate": f"{change_rate:+.2f}",
+                            "health_score": vitals_data.get("health_score", 70),
+                            "health_grade": vitals_data.get("health_grade", "B"),
+                        }
+                        ans = answer_stock_question_with_argon(query_to_run, stock_context=stock_ctx)
+                        st.session_state[f"argon_ans_{target_code}"] = ans
+                        st.rerun()
 
             saved_ans = st.session_state.get(f"argon_ans_{target_code}")
             if saved_ans:
@@ -6162,22 +6173,37 @@ def render_argon_chat_assistant_view(all_stocks_df, code_map, is_dark: bool = Fa
         unsafe_allow_html=True
     )
 
-    # 2. 비회원/회원 100% 무료 무제한 이용 안내 배너
+    # 2. 세션별 무료 질문 한도 안내 배너 (비회원 5회 / 로그인 회원 20회 / 마스터 관리자 무제한)
+    _is_adm_tab = bool(st.session_state.get("is_admin_mode", False))
+    _is_mem_tab = bool(is_google_authenticated())
+    _tab_q_limit = 9999 if _is_adm_tab else (20 if _is_mem_tab else 5)
+    _tab_q_used = int(st.session_state.get("argon_session_q_count", 0))
+    _tab_q_left = max(0, _tab_q_limit - _tab_q_used)
+    _quota_badge = "👑 관리자 무제한" if _is_adm_tab else (f"🟢 잔여 {_tab_q_left} / {_tab_q_limit}회" if _tab_q_left > 0 else f"🔒 한도 도달 (0 / {_tab_q_limit}회)")
+    _quota_sub = (
+        "마스터 관리자 계정은 횟수 제한 없이 이용 가능합니다."
+        if _is_adm_tab
+        else (
+            "구글 로그인 정회원 혜택으로 세션당 최대 20회까지 무료 질문이 제공됩니다."
+            if _is_mem_tab
+            else "비회원은 세션당 5회 무료 · 좌측 구글 1초 로그인 시 20회까지 확대 제공됩니다."
+        )
+    )
     st.markdown(
         f"""<div style="background:{'#064E3B' if is_dark else '#ECFDF5'}; border:1.5px solid #10B981; border-radius:12px; padding:12px 18px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
             <div style="display:flex; align-items:center; gap:10px;">
                 <span style="font-size:1.3rem;">🎁</span>
                 <div>
                     <div style="font-size:0.92rem; font-weight:800; color:{'#6EE7B7' if is_dark else '#065F46'};">
-                        비회원 · 회원 누구나 평생 100% 무료 무제한 이용
+                        AI 투자 비서 무료 이용 안내 (비회원 5회 · 로그인 회원 20회)
                     </div>
                     <div style="font-size:0.82rem; color:{'#A7F3D0' if is_dark else '#047857'}; margin-top:1px;">
-                        로그인하지 않으셔도 아무런 횟수 제한 없이 AI 투자 비서와 자유롭게 1:1 대화하실 수 있습니다.
+                        {_quota_sub}
                     </div>
                 </div>
             </div>
             <div style="font-size:0.80rem; background:{'rgba(16,185,129,0.2)' if is_dark else '#D1FAE5'}; color:{'#34D399' if is_dark else '#065F46'}; padding:4px 12px; border-radius:20px; font-weight:700;">
-                무료 서비스 개방 중
+                {_quota_badge}
             </div>
         </div>""",
         unsafe_allow_html=True
@@ -6288,6 +6314,14 @@ Google DeepMind의 100만 토큰 초광대역 문맥 창과 퀀트 추론 알고
         question_to_process = bottom_input.strip()
 
     if question_to_process:
+        if _tab_q_used >= _tab_q_limit:
+            if not _is_mem_tab:
+                st.warning("🔒 비회원 무료 질문 한도(세션당 5회)에 도달했습니다. 좌측 사이드바에서 **구글 1초 무료 로그인**하시면 **20회**까지 바로 이어서 질문하실 수 있습니다!")
+            else:
+                st.warning(f"🔒 현재 세션 질문 한도({_tab_q_limit}회)에 도달했습니다. 안정적인 서비스 운영을 위해 세션당 최대 {_tab_q_limit}회로 제한됩니다.")
+            return
+
+        st.session_state["argon_session_q_count"] = _tab_q_used + 1
         if is_quick_prompt:
             # 🌟 예시 버튼(빠른 추천 질문 칩) 클릭 시에는 이전 답변 밑으로 중복 누적되지 않고 깔끔하게 새로운 답변으로 갱신
             st.session_state["argon_dedicated_chat_history"] = [{"role": "user", "content": question_to_process}]
