@@ -44,6 +44,8 @@ DEFAULT_AUTOTRADER_CONFIG = {
     "us_budget_cap_krw": 5000000,      # 미국주식 최대 누적 투입 상한 (원)
     "live_daily_buy_cap_krw": 1000000, # 실전(LIVE) 1일 최대 신규 매수 합계 하드캡 (원)
     "live_max_per_stock_krw": 500000,  # 실전(LIVE) 1종목당 최대 주문 상한 하드캡 (원)
+    "live_kr_only": True,              # 실전(LIVE) 전환 시 국내 주식 전용 (미국 자동매매 차단 · 수수료/세금 절감)
+    "block_same_day_rebuy": True,      # 당일 이미 매도(익절/손절)한 종목은 당일 재매수 자동 차단 (왕복 수수료 누수 방지)
     "enable_kr_index_brake": True,     # 국내 지수 실시간 급락 브레이크 활성화
     "kr_kospi_brake_pct": -1.5,        # 코스피 실시간 등락률 -1.5% 이하 시 국내 신규 매수 차단
     "kr_kosdaq_brake_pct": -2.0,       # 코스닥 실시간 등락률 -2.0% 이하 시 국내 신규 매수 차단
@@ -487,15 +489,23 @@ def evaluate_exit_signals(holdings: list, cfg: dict) -> list:
         if qty <= 0:
             continue
 
-        rec = hwm.get(code, {"peak_rt": rt, "partial_done": False, "sl_strikes": 0})
-        peak_rt = max(float(rec.get("peak_rt", rt)), rt)
-        partial_done = bool(rec.get("partial_done", False))
-        sl_strikes = int(rec.get("sl_strikes", 0))
+        avg_px = float(h.get("avg_price", 0.0) or 0.0)
+        rec = hwm.get(code, {"peak_rt": rt, "avg_price": avg_px, "partial_done": False, "sl_strikes": 0})
+        prev_avg = float(rec.get("avg_price", 0.0) or 0.0)
+        # 재매수로 평단가가 0.5% 이상 변경되었으면 이전 포지션의 낡은 고점(HWM) 즉시 초기화
+        if avg_px > 0 and prev_avg > 0 and abs(avg_px - prev_avg) / prev_avg >= 0.005:
+            peak_rt = rt
+            partial_done = False
+            sl_strikes = 0
+        else:
+            peak_rt = max(float(rec.get("peak_rt", rt)), rt)
+            partial_done = bool(rec.get("partial_done", False))
+            sl_strikes = int(rec.get("sl_strikes", 0))
 
         # 1순위: 기계적 손절 (2회 연속 이탈 확인 + 1.8배 급락 시 즉시 손절)
         if rt <= sl:
             sl_strikes += 1
-            hwm[code] = {"peak_rt": round(peak_rt, 2), "partial_done": partial_done, "sl_strikes": sl_strikes}
+            hwm[code] = {"peak_rt": round(peak_rt, 2), "avg_price": round(avg_px, 4), "partial_done": partial_done, "sl_strikes": sl_strikes}
             if (not use_two_strike) or (rt <= hard_crash_sl) or (sl_strikes >= 2):
                 reason_sl = (
                     f"급락 즉시 손절 ({rt:+.2f}% ≤ {hard_crash_sl:.1f}%)"
@@ -511,7 +521,7 @@ def evaluate_exit_signals(holdings: list, cfg: dict) -> list:
         else:
             # 손절선 위로 회복되면 연속 이탈 카운트 즉시 초기화
             sl_strikes = 0
-            hwm[code] = {"peak_rt": round(peak_rt, 2), "partial_done": partial_done, "sl_strikes": 0}
+            hwm[code] = {"peak_rt": round(peak_rt, 2), "avg_price": round(avg_px, 4), "partial_done": partial_done, "sl_strikes": 0}
 
         # 2순위: 트레일링 스탑 (고점 +ts_act% 돌파 후 고점 대비 -ts_drop% 밀리면 전량 익절)
         if use_ts and peak_rt >= ts_act and rt <= (peak_rt - ts_drop):
@@ -547,12 +557,38 @@ def evaluate_exit_signals(holdings: list, cfg: dict) -> list:
     return exits
 
 
+def _get_today_sold_codes(is_us: bool = False) -> set:
+    """당일(KST) 이미 전량 매도 성공한 종목 코드 집합 반환 (동일 종목 당일 반복 재매수·수수료 낭비 원천 차단)"""
+    today_str = datetime.now(KST).strftime("%Y-%m-%d")
+    sold: set = set()
+    try:
+        for r in load_trade_logs(limit=100):
+            ts = str(r.get("timestamp", ""))
+            if not ts.startswith(today_str):
+                continue
+            if "성공" not in str(r.get("status", "")):
+                continue
+            mode = str(r.get("mode", "")).upper()
+            row_is_us = "US" in mode
+            if row_is_us != is_us:
+                continue
+            act = str(r.get("action", "")).upper()
+            if act in ("SELL", "STOP_LOSS", "EMERGENCY_STOP_LOSS", "TRAILING_STOP", "TAKE_PROFIT"):
+                code = str(r.get("code", "")).strip().upper()
+                if code:
+                    sold.add(code if is_us else code.zfill(6))
+    except Exception:
+        pass
+    return sold
+
+
 def evaluate_buy_signals(candidates: list, holdings: list, cfg: dict) -> list:
     """N-Stock AI 추천 후보군 중 6중 안전장치·진입 필터를 통과한 매수 예정 종목 산출"""
     if cfg.get("kill_switch", False):
         return []
 
     held_codes = {str(h.get("code", "")).zfill(6) for h in holdings}
+    sold_today = _get_today_sold_codes(is_us=False) if cfg.get("block_same_day_rebuy", True) else set()
     max_hold = int(cfg.get("max_holdings", 5))
     slots_left = max(0, max_hold - len(held_codes))
     if slots_left <= 0:
@@ -574,7 +610,7 @@ def evaluate_buy_signals(candidates: list, holdings: list, cfg: dict) -> list:
         if len(buys) >= slots_left:
             break
         code = str(c.get("code", "")).zfill(6)
-        if not code.isdigit() or code in held_codes:
+        if not code.isdigit() or code in held_codes or code in sold_today:
             continue
         price = int(float(c.get("price", 0)))
         if price <= 0 or price > budget:
@@ -1051,6 +1087,7 @@ def evaluate_us_buy_signals(candidates: list, holdings: list, cfg: dict) -> list
         return []
 
     held_codes = {str(h.get("code", "")).strip().upper() for h in holdings}
+    sold_today = _get_today_sold_codes(is_us=True) if cfg.get("block_same_day_rebuy", True) else set()
     max_hold = int(cfg.get("max_holdings", 5))
     slots_left = max(0, max_hold - len(held_codes))
     if slots_left <= 0:
@@ -1072,7 +1109,7 @@ def evaluate_us_buy_signals(candidates: list, holdings: list, cfg: dict) -> list
         if len(buys) >= slots_left:
             break
         ticker = str(c.get("code", "")).strip().upper()
-        if not ticker or ticker in held_codes:
+        if not ticker or ticker in held_codes or ticker in sold_today:
             continue
         price_usd = float(c.get("price_usd", 0) or 0)
         if price_usd <= 0 or price_usd > budget_usd:
@@ -1113,9 +1150,25 @@ def evaluate_us_buy_signals(candidates: list, holdings: list, cfg: dict) -> list
 
 
 def run_us_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
-    """미국주식(NASDAQ·NYSE·AMEX) 모의투자 1회 실행 사이클"""
+    """미국주식(NASDAQ·NYSE·AMEX) 자동매매 1회 실행 사이클 (실전 국내 전용 시 자동 비활성화)"""
     cfg = load_autotrader_config()
     broker = KISVirtualBroker()
+    if broker.is_live and cfg.get("live_kr_only", True):
+        return {
+            "ok": True,
+            "skipped": True,
+            "dry_run": dry_run,
+            "holdings": [],
+            "summary": {},
+            "buys": [],
+            "sells": [],
+            "executed": [],
+            "chased": [],
+            "timing_blocked": [],
+            "news_blocked": [],
+            "committee_blocked": [],
+            "blocked_reason": "🇰🇷 실전(LIVE) 국내 전용 모드(live_kr_only=ON) — 미국 자동매매 비활성화",
+        }
     holdings = []
     summary = {}
     blocked_reason = ""

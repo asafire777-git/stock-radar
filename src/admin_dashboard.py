@@ -1050,7 +1050,12 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
                 )
             with lc3:
                 st.markdown("<div style='height:27px;'></div>", unsafe_allow_html=True)
-                st.caption("🛡️ 모의투자(VTS) 중에도 미리 저장해 두면 실전 전환 즉시 적용됩니다.")
+                live_kr_only = st.checkbox(
+                    "🇰🇷 실전(LIVE) 국내 전용 (미국 차단)",
+                    value=bool(cfg.get("live_kr_only", True)),
+                    key="cfg_live_kr_only",
+                    help="체크 시 실전(LIVE) 모드에서 해외주식(미국) 자동매매를 완전 차단하여 수수료·양도세 부담을 없애고 국내 주식만 100% 운용합니다.",
+                )
             with gc4:
                 st.markdown("<div style='height:27px;'></div>", unsafe_allow_html=True)
                 if st.button("💾 예산 가드레일 저장", key="save_budget_guardrail_btn", type="primary", use_container_width=True):
@@ -1059,10 +1064,11 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
                     cfg["us_budget_cap_krw"] = int(us_cap_krw)
                     cfg["live_max_per_stock_krw"] = int(live_per_stock)
                     cfg["live_daily_buy_cap_krw"] = int(live_daily_cap)
+                    cfg["live_kr_only"] = bool(live_kr_only)
                     save_autotrader_config(cfg)
                     if gh_linked:
                         sync_config_to_github(cfg)
-                    st.toast("✅ 예수금 보호 · 시장별 예산 · 실전(LIVE) 하드캡이 저장·동기화되었습니다!")
+                    st.toast("✅ 예수금 보호 · 시장별 예산 · 실전(LIVE) 가드레일이 저장·동기화되었습니다!")
             st.caption(
                 f"현재 예산 소진율: 🇰🇷 국내 **{kr_eval:,}원 / {int(kr_cap_krw):,}원** ({(kr_eval/kr_cap_krw*100 if kr_cap_krw else 0):.1f}%) · "
                 f"🇺🇸 미국 **{us_eval:,}원 / {int(us_cap_krw):,}원** ({(us_eval/us_cap_krw*100 if us_cap_krw else 0):.1f}%) · "

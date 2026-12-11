@@ -18,5 +18,9 @@
   "enable_ai_committee": true,
   "enable_regime_sizing": true,
   "trailing_activate_pct": 8.0,
-  "trailing_drop_pct": 4.0
+  "trailing_drop_pct": 4.0,
+  "live_max_per_stock_krw": 500000,
+  "live_daily_buy_cap_krw": 1000000,
+  "live_kr_only": true,
+  "block_same_day_rebuy": true
 }

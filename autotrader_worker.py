@@ -698,6 +698,11 @@ def main():
         print(f"[{now_kst.strftime('%Y-%m-%d %H:%M:%S KST')}] ⏸️ 정규장 외 시간 — 대기 종료")
         return
 
+    from src.kis_broker import get_trading_mode
+    if market == "US" and get_trading_mode() == "LIVE" and cfg.get("live_kr_only", True) and not args.force_us:
+        print(f"[{now_kst.strftime('%Y-%m-%d %H:%M:%S KST')}] 🇰🇷 실전(LIVE) 국내 전용 모드(live_kr_only=ON) — 미국 장 자동매매 건너뜀")
+        return
+
     print(f"[{now_kst.strftime('%Y-%m-%d %H:%M:%S KST')}] 🚀 무인 워커 시작 | 시장={market} | dry_run={dry_run}")
     if market == "US":
         from src.us_quant_scanner import scan_us_quant_candidates

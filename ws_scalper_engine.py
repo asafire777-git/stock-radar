@@ -380,14 +380,24 @@ class ScalperRiskEvaluator:
         ts_drop = float(cfg.get("trailing_drop_pct", 4.0 if holding.get("market") == "US" else 3.0))
 
         rec = self.hwm_state.get(code, {})
-        prev_peak = float(rec.get("peak_rt", profit_rt))
+        prev_avg = float(rec.get("avg_price", 0.0) or 0.0)
+        # 재매수 감지: 평단가가 0.5% 이상 달라졌으면 이전 포지션의 낡은 고점(HWM)·분할익절 기록 즉시 초기화!
+        if prev_avg > 0 and abs(avg_price - prev_avg) / prev_avg >= 0.005:
+            prev_peak = profit_rt
+            partial_done = False
+            prev_sl_strikes = 0
+            self._sl_tick_streak[code] = 0
+        else:
+            prev_peak = float(rec.get("peak_rt", profit_rt))
+            partial_done = bool(rec.get("partial_done", False))
+            prev_sl_strikes = int(rec.get("sl_strikes", 0))
         peak_rt = max(prev_peak, profit_rt)
-        partial_done = bool(rec.get("partial_done", False))
 
         self.hwm_state[code] = {
             "peak_rt": round(peak_rt, 2),
+            "avg_price": round(avg_price, 4),
             "partial_done": partial_done,
-            "sl_strikes": int(rec.get("sl_strikes", 0)),
+            "sl_strikes": prev_sl_strikes,
             "updated_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S"),
         }
 
@@ -490,12 +500,18 @@ class KISWebSocketScalper:
         self._tick_count: int = 0
 
     def refresh_holdings(self, kr_open: bool, us_open: bool) -> Dict[str, Dict]:
-        """KIS 모의투자 계좌에서 현재 보유 중인 국내/미국 종목 로드"""
+        """KIS 계좌에서 현재 보유 중인 국내/미국 종목 로드 (실전 국내 전용 시 미국 자동 스킵 + 미보유 낡은 HWM 정리)"""
         merged: Dict[str, Dict] = {}
+        kr_synced_ok = False
+        us_synced_ok = False
+        cfg_now = load_autotrader_config()
+        skip_us_live = (get_trading_mode() == "LIVE") and bool(cfg_now.get("live_kr_only", True))
+
         if kr_open or self.force_open:
             try:
                 kr_bal = self.broker.get_account_balance()
                 if kr_bal.get("ok"):
+                    kr_synced_ok = True
                     for h in kr_bal.get("holdings", []):
                         code = str(h.get("code", "")).strip()
                         qty = int(h.get("qty", 0))
@@ -511,10 +527,11 @@ class KISWebSocketScalper:
             except Exception as e:
                 _log(f"국내 잔고 갱신 오류: {e}")
 
-        if us_open or self.force_open:
+        if (us_open or self.force_open) and not skip_us_live:
             try:
                 us_bal = self.broker.get_us_account_balance("NASD")
                 if us_bal.get("ok"):
+                    us_synced_ok = True
                     for h in us_bal.get("holdings", []):
                         code = str(h.get("code", "")).upper().strip()
                         qty = int(h.get("qty", 0))
@@ -529,6 +546,23 @@ class KISWebSocketScalper:
                             }
             except Exception as e:
                 _log(f"미국 잔고 갱신 오류: {e}")
+
+        # 이미 매도 완료되어 계좌에 없는 종목의 낡은 HWM 자동 정리 (재매수 시 즉시 트레일링 오발동 원천 차단)
+        pruned = False
+        for k in list(self.evaluator.hwm_state.keys()):
+            if str(k).startswith("_"):
+                continue
+            is_kr_key = str(k).isdigit()
+            if is_kr_key and kr_synced_ok and k not in merged:
+                self.evaluator.hwm_state.pop(k, None)
+                self.evaluator._sl_tick_streak.pop(k, None)
+                pruned = True
+            elif (not is_kr_key) and us_synced_ok and k not in merged:
+                self.evaluator.hwm_state.pop(k, None)
+                self.evaluator._sl_tick_streak.pop(k, None)
+                pruned = True
+        if pruned:
+            save_hwm_state(self.evaluator.hwm_state)
 
         self.holdings_map = merged
         return merged
@@ -632,6 +666,13 @@ class KISWebSocketScalper:
                 "status": status_txt,
                 "order_no": ord_no,
             })
+            # 전량 청산이면 로컬 보유 맵 및 HWM 기록에서 즉시 제거 (재매수 시 낡은 고점 오발동 차단)
+            if ok and sig["action"] != "PARTIAL_TAKE_PROFIT":
+                self.holdings_map.pop(code, None)
+                self.evaluator.hwm_state.pop(code, None)
+                self.evaluator._sl_tick_streak.pop(code, None)
+            elif ok and code in self.holdings_map:
+                self.holdings_map[code]["qty"] = max(0, self.holdings_map[code]["qty"] - qty)
             save_hwm_state(self.evaluator.hwm_state)
 
             mode_tag = "🔴 실전 LIVE" if get_trading_mode() == "LIVE" else "🛡️ 모의 VTS"
@@ -643,12 +684,6 @@ class KISWebSocketScalper:
                 f"• 사유: {reason}\n"
                 f"• 결과: {status_txt} (주문번호: {ord_no})"
             )
-
-            # 전량 청산이면 로컬 보유 맵에서 즉시 제거
-            if ok and sig["action"] != "PARTIAL_TAKE_PROFIT":
-                self.holdings_map.pop(code, None)
-            elif ok and code in self.holdings_map:
-                self.holdings_map[code]["qty"] = max(0, self.holdings_map[code]["qty"] - qty)
         except Exception as e:
             _log(f"매도 주문 실행 예외 ({code}): {e}")
 
@@ -832,6 +867,16 @@ def run_self_test() -> int:
     s_tp = ev.evaluate_tick(h_tsla, 116.5, cfg, now_ts=1000.0)
     assert s_tp is not None and s_tp["action"] == "PARTIAL_TAKE_PROFIT" and s_tp["qty"] == 2, s_tp
 
+    # 2-5. 재매수 시 평단가 변경 감지 -> 낡은 고점(HWM) 자동 초기화 (APP 무한 왕복 루프 원천 차단 검증)
+    ev_rebuy = ScalperRiskEvaluator(
+        hwm_state={"APP": {"peak_rt": 11.81, "avg_price": 399.65, "partial_done": False, "sl_strikes": 0}},
+        sl_confirm_ticks=3,
+    )
+    h_app_new = {"market": "US", "code": "APP", "name": "앱러빈", "qty": 1, "avg_price": 443.40, "exchange": "NASD"}
+    s_app = ev_rebuy.evaluate_tick(h_app_new, 440.79, cfg, now_ts=2000.0)
+    assert s_app is None, f"Stale HWM should have been reset on re-buy! got: {s_app}"
+    assert ev_rebuy.hwm_state["APP"]["peak_rt"] < 0.0 and ev_rebuy.hwm_state["APP"]["avg_price"] == 443.4, ev_rebuy.hwm_state["APP"]
+
     # 3. 브로커 주문 메서드 시그니처 호환성 검증 (KR/US 실주문 파라미터 불일치 원천 차단)
     import inspect
     kr_params = set(inspect.signature(KISVirtualBroker.place_order).parameters.keys())
@@ -839,7 +884,7 @@ def run_self_test() -> int:
     assert {"side", "code", "qty", "price", "order_type"}.issubset(kr_params), kr_params
     assert {"side", "ticker", "qty", "limit_price_usd", "market"}.issubset(us_params), us_params
 
-    print("✅ ALL 7 SELF-TESTS PASSED (KR/US Tick Parser, 3-Tick SL, 1-Tick Flash Crash SL, Trailing Stop, 50% Partial TP, Broker Signature Check)")
+    print("✅ ALL 8 SELF-TESTS PASSED (KR/US Tick Parser, 3-Tick SL, 1-Tick Flash Crash SL, Trailing Stop, 50% Partial TP, Re-buy Stale HWM Reset, Broker Signature Check)")
     return 0
 
 
