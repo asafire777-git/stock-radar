@@ -1198,5 +1198,17 @@
     "status": "성공",
     "order_no": "0000035700",
     "timestamp": "2026-12-12 00:11:33"
+  },
+  {
+    "mode": "VTS_US_LIVE",
+    "action": "BUY",
+    "code": "NFLX",
+    "name": "넷플릭스",
+    "qty": 5,
+    "price": "$60.53",
+    "reason": "미국 AI A등급(76점) · 상승확률 73.8%",
+    "status": "성공",
+    "order_no": "0000035886",
+    "timestamp": "2026-12-12 00:21:35"
   }
 ]
