@@ -10,15 +10,9 @@
   "_daily_loss_latch": {
     "2026-12-11:US": "일일 손실 한도(-3.0%) 도달 — 금일 장 마감까지 신규 매수 영구 잠금"
   },
-  "016880": {
-    "peak_rt": -1.87,
-    "avg_price": 1766.0,
-    "partial_done": false,
-    "sl_strikes": 0
-  },
-  "389500": {
-    "peak_rt": 4.07,
-    "avg_price": 50350.0,
+  "RDDT": {
+    "peak_rt": -1.11,
+    "avg_price": 94.48,
     "partial_done": false,
     "sl_strikes": 0
   }
