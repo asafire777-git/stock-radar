@@ -1174,5 +1174,17 @@
     "status": "성공",
     "order_no": "0000033520",
     "timestamp": "2026-12-11 23:32:40"
+  },
+  {
+    "mode": "VTS_US_LIVE",
+    "action": "BUY",
+    "code": "AVGO",
+    "name": "브로드컴",
+    "qty": 1,
+    "price": "$334.81",
+    "reason": "미국 AI A등급(83점) · 상승확률 79.6%",
+    "status": "성공",
+    "order_no": "0000035370",
+    "timestamp": "2026-12-12 00:01:37"
   }
 ]
