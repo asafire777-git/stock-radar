@@ -8,22 +8,22 @@
     "2026-12-11:US": "일일 손실 한도(-3.0%) 도달 — 금일 장 마감까지 신규 매수 영구 잠금"
   },
   "016880": {
-    "peak_rt": -2.15,
+    "peak_rt": -1.87,
     "partial_done": false,
     "sl_strikes": 0
   },
   "212560": {
-    "peak_rt": 6.56,
+    "peak_rt": 11.02,
     "partial_done": false,
     "sl_strikes": 0
   },
   "389500": {
-    "peak_rt": 2.68,
+    "peak_rt": 4.07,
     "partial_done": false,
     "sl_strikes": 0
   },
   "453450": {
-    "peak_rt": 5.2,
+    "peak_rt": 6.23,
     "partial_done": false,
     "sl_strikes": 0
   }
