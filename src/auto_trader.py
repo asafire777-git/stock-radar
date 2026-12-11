@@ -558,7 +558,12 @@ def evaluate_buy_signals(candidates: list, holdings: list, cfg: dict) -> list:
     if slots_left <= 0:
         return []
 
+    from src.kis_broker import get_trading_mode
     budget = int(cfg.get("budget_per_stock", 1000000))
+    if get_trading_mode() == "LIVE":
+        live_cap = int(cfg.get("live_max_per_stock_krw", 500000))
+        if live_cap > 0:
+            budget = min(budget, live_cap)
     min_grade = str(cfg.get("min_grade", "A"))
     min_score = float(cfg.get("min_score", 80))
     min_prob = float(cfg.get("min_upside_prob", 70.0))
@@ -675,7 +680,12 @@ def _apply_regime_and_committee(
     use_comm = bool(cfg.get("enable_ai_committee", True))
 
     approved, committee_blocked = [], []
+    from src.kis_broker import get_trading_mode
     base_budget = float(cfg.get("budget_per_us_stock_usd", 500) if is_us else cfg.get("budget_per_stock", 1000000))
+    if get_trading_mode() == "LIVE":
+        live_cap = int(cfg.get("live_max_per_stock_krw", 500000))
+        if live_cap > 0:
+            base_budget = min(base_budget, (live_cap / 1400.0) if is_us else float(live_cap))
 
     for b in buys:
         # 1) 거시 국면 × 종목 변동성(ATR) 리스크 패리티 비중 자동 조절
@@ -969,10 +979,11 @@ def run_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
         except Exception:
             chased = []
 
+        _kr_log_mode = "REAL_LIVE" if broker.is_live else "VTS_LIVE"
         for s in sells:
             res = broker.place_order("SELL", s["code"], s["qty"], order_type="01")
             rec = {
-                "mode": "VTS_LIVE",
+                "mode": _kr_log_mode,
                 "action": "SELL",
                 "code": s["code"],
                 "name": s["name"],
@@ -988,7 +999,7 @@ def run_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
         for b in buys:
             res = broker.place_order("BUY", b["code"], b["qty"], order_type="01")
             rec = {
-                "mode": "VTS_LIVE",
+                "mode": _kr_log_mode,
                 "action": "BUY",
                 "code": b["code"],
                 "name": b["name"],
@@ -1045,7 +1056,12 @@ def evaluate_us_buy_signals(candidates: list, holdings: list, cfg: dict) -> list
     if slots_left <= 0:
         return []
 
+    from src.kis_broker import get_trading_mode
     budget_usd = float(cfg.get("budget_per_us_stock_usd", 500))
+    if get_trading_mode() == "LIVE":
+        live_cap = int(cfg.get("live_max_per_stock_krw", 500000))
+        if live_cap > 0:
+            budget_usd = min(budget_usd, round(live_cap / 1400.0, 2))
     min_grade = str(cfg.get("min_grade", "A"))
     min_score = float(cfg.get("min_score", 80))
     min_prob = float(cfg.get("min_upside_prob", 70.0))
@@ -1166,11 +1182,12 @@ def run_us_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
         except Exception:
             chased = []
 
+        _us_log_mode = "REAL_US_LIVE" if broker.is_live else "VTS_US_LIVE"
         for s in sells:
             sell_px = round(float(s.get("cur_price", 0)) * 0.995, 2)
             res = broker.place_us_order("SELL", s["code"], s["qty"], sell_px, market=s.get("exchange", "NASD"))
             rec = {
-                "mode": "VTS_US_LIVE",
+                "mode": _us_log_mode,
                 "action": "SELL",
                 "code": s["code"],
                 "name": s["name"],
@@ -1186,7 +1203,7 @@ def run_us_trading_cycle(candidates: list, dry_run: bool = True) -> dict:
         for b in buys:
             res = broker.place_us_order("BUY", b["code"], b["qty"], b["limit_price_usd"], market=b.get("market", "NASD"))
             rec = {
-                "mode": "VTS_US_LIVE",
+                "mode": _us_log_mode,
                 "action": "BUY",
                 "code": b["code"],
                 "name": b["name"],

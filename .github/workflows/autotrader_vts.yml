@@ -35,6 +35,13 @@ jobs:
           KIS_VTS_APP_SECRET: ${{ secrets.KIS_VTS_APP_SECRET }}
           KIS_VTS_ACCOUNT_NO: ${{ secrets.KIS_VTS_ACCOUNT_NO }}
           KIS_VTS_ACCOUNT_CODE: '01'
+          # 🔴 실전(LIVE) 2중 안전 스위치 (TRADING_MODE=LIVE AND KIS_LIVE_ARMED=YES 동시 설정 시에만 활성화, 기본값 VTS 잠금)
+          TRADING_MODE: ${{ secrets.TRADING_MODE }}
+          KIS_LIVE_ARMED: ${{ secrets.KIS_LIVE_ARMED }}
+          KIS_LIVE_APP_KEY: ${{ secrets.KIS_LIVE_APP_KEY }}
+          KIS_LIVE_APP_SECRET: ${{ secrets.KIS_LIVE_APP_SECRET }}
+          KIS_LIVE_ACCOUNT_NO: ${{ secrets.KIS_LIVE_ACCOUNT_NO }}
+          KIS_LIVE_ACCOUNT_CODE: ${{ secrets.KIS_LIVE_ACCOUNT_CODE }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

@@ -1027,16 +1027,42 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
                     key="cfg_us_budget_cap_krw",
                     help="미국주식 원화 환산 평가액이 이 상한에 도달하면 미국 신규 매수를 자동 차단합니다.",
                 )
+            lc1, lc2, lc3 = st.columns([1.2, 1.2, 1.4])
+            with lc1:
+                live_per_stock = st.number_input(
+                    "🔴 실전(LIVE) 1종목 주문 상한 (원)",
+                    min_value=100000,
+                    max_value=5000000,
+                    value=int(cfg.get("live_max_per_stock_krw", 500000)),
+                    step=100000,
+                    key="cfg_live_max_per_stock_krw",
+                    help="실전(LIVE) 전환 시 1종목당 자동매수 금액이 이 상한을 넘지 않도록 자동 제한합니다.",
+                )
+            with lc2:
+                live_daily_cap = st.number_input(
+                    "🔴 실전(LIVE) 1일 최대 신규매수 (원)",
+                    min_value=200000,
+                    max_value=10000000,
+                    value=int(cfg.get("live_daily_buy_cap_krw", 1000000)),
+                    step=200000,
+                    key="cfg_live_daily_buy_cap_krw",
+                    help="실전(LIVE) 전환 시 하루 누적 신규 매수액이 이 한도에 도달하면 당일 추가 매수를 자동 차단합니다.",
+                )
+            with lc3:
+                st.markdown("<div style='height:27px;'></div>", unsafe_allow_html=True)
+                st.caption("🛡️ 모의투자(VTS) 중에도 미리 저장해 두면 실전 전환 즉시 적용됩니다.")
             with gc4:
                 st.markdown("<div style='height:27px;'></div>", unsafe_allow_html=True)
                 if st.button("💾 예산 가드레일 저장", key="save_budget_guardrail_btn", type="primary", use_container_width=True):
                     cfg["min_cash_reserve_pct"] = float(min_res_pct)
                     cfg["kr_budget_cap_krw"] = int(kr_cap_krw)
                     cfg["us_budget_cap_krw"] = int(us_cap_krw)
+                    cfg["live_max_per_stock_krw"] = int(live_per_stock)
+                    cfg["live_daily_buy_cap_krw"] = int(live_daily_cap)
                     save_autotrader_config(cfg)
                     if gh_linked:
                         sync_config_to_github(cfg)
-                    st.toast("✅ 예수금 보호 & 시장별 예산 상한 가드레일이 저장·동기화되었습니다!")
+                    st.toast("✅ 예수금 보호 · 시장별 예산 · 실전(LIVE) 하드캡이 저장·동기화되었습니다!")
             st.caption(
                 f"현재 예산 소진율: 🇰🇷 국내 **{kr_eval:,}원 / {int(kr_cap_krw):,}원** ({(kr_eval/kr_cap_krw*100 if kr_cap_krw else 0):.1f}%) · "
                 f"🇺🇸 미국 **{us_eval:,}원 / {int(us_cap_krw):,}원** ({(us_eval/us_cap_krw*100 if us_cap_krw else 0):.1f}%) · "

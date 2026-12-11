@@ -161,8 +161,8 @@ def _log(msg: str):
 
 def load_local_secrets_to_env() -> Tuple[str, str, str]:
     """
-    환경변수 또는 .streamlit/secrets.toml에서 [kis_vts], [telegram] 설정을 로드해 os.environ에 주입.
-    (Streamlit 없이 단독 Python 프로세스로 실행될 때 KISVirtualBroker와 100% 호환)
+    환경변수 또는 .streamlit/secrets.toml에서 [kis_vts], [kis_live], [telegram], [alerts], [github] 설정을 로드해 os.environ에 주입.
+    (Streamlit 없이 단독 Python 프로세스로 실행될 때 KISVirtualBroker와 100% 호환 · VTS/LIVE 자동 분기)
     """
     if os.path.exists(SECRETS_TOML_PATH):
         try:
@@ -179,6 +179,19 @@ def load_local_secrets_to_env() -> Tuple[str, str, str]:
                     os.environ["KIS_VTS_ACCOUNT_NO"] = str(kis["account_no"]).strip()
                 if kis.get("account_code") and not os.environ.get("KIS_VTS_ACCOUNT_CODE"):
                     os.environ["KIS_VTS_ACCOUNT_CODE"] = str(kis["account_code"]).strip()
+            kis_live = data.get("kis_live", {})
+            if isinstance(kis_live, dict):
+                if kis_live.get("app_key") and not os.environ.get("KIS_LIVE_APP_KEY"):
+                    os.environ["KIS_LIVE_APP_KEY"] = str(kis_live["app_key"]).strip()
+                if kis_live.get("app_secret") and not os.environ.get("KIS_LIVE_APP_SECRET"):
+                    os.environ["KIS_LIVE_APP_SECRET"] = str(kis_live["app_secret"]).strip()
+                if kis_live.get("account_no") and not os.environ.get("KIS_LIVE_ACCOUNT_NO"):
+                    os.environ["KIS_LIVE_ACCOUNT_NO"] = str(kis_live["account_no"]).strip()
+                if kis_live.get("account_code") and not os.environ.get("KIS_LIVE_ACCOUNT_CODE"):
+                    os.environ["KIS_LIVE_ACCOUNT_CODE"] = str(kis_live["account_code"]).strip()
+                if bool(kis_live.get("enabled", False)) and str(kis_live.get("armed", "")).strip().upper() == "YES":
+                    os.environ.setdefault("TRADING_MODE", "LIVE")
+                    os.environ.setdefault("KIS_LIVE_ARMED", "YES")
             tg = data.get("telegram", {})
             if isinstance(tg, dict):
                 if tg.get("bot_token") and not os.environ.get("TELEGRAM_BOT_TOKEN"):
@@ -200,6 +213,12 @@ def load_local_secrets_to_env() -> Tuple[str, str, str]:
         except Exception as e:
             _log(f"secrets.toml 로드 경고: {e}")
 
+    if get_trading_mode() == "LIVE":
+        return (
+            os.environ.get("KIS_LIVE_APP_KEY", "").strip(),
+            os.environ.get("KIS_LIVE_APP_SECRET", "").strip(),
+            os.environ.get("KIS_LIVE_ACCOUNT_NO", "").strip(),
+        )
     return (
         os.environ.get("KIS_VTS_APP_KEY", "").strip(),
         os.environ.get("KIS_VTS_APP_SECRET", "").strip(),
@@ -601,8 +620,9 @@ class KISWebSocketScalper:
             status_txt = "성공" if ok else f"실패({res.get('error', '')})"
             _log(f"🔥 [0.1초 즉시 매도 {status_txt}] {market} {name}({code}) {qty}주 @ {price} | {reason} | 주문번호={ord_no}")
 
+            _ws_mode_prefix = "WS_LIVE" if get_trading_mode() == "LIVE" else "WS_VTS"
             append_trade_log({
-                "mode": f"WS_VTS_{market}",
+                "mode": f"{_ws_mode_prefix}_{market}",
                 "action": sig["action"],
                 "code": code,
                 "name": name,
@@ -649,7 +669,9 @@ class KISWebSocketScalper:
             _log("✅ [kis_vts] API 키 감지 완료! 브로커를 초기화하고 실시간 엔진을 가동합니다.")
             self.broker = KISVirtualBroker()
 
-        _log("🚀 N-Stock 0.1초 실시간 WebSocket 초단타 엔진 가동 (KIS VTS 모의투자 전용)")
+        _cur_m = get_trading_mode()
+        self.broker = KISVirtualBroker()
+        _log(f"🚀 N-Stock 0.1초 실시간 WebSocket 초단타 엔진 가동 ({'🔴 KIS LIVE 실전투자' if _cur_m == 'LIVE' else '🛡️ KIS VTS 모의투자'})")
         if self.dry_run:
             _log("🧪 DRY-RUN 모드: 실시간 체결 감시 및 로그 기록만 수행 (실제 매도 주문 차단)")
 
