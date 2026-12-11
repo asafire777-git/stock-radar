@@ -1162,5 +1162,17 @@
     "status": "성공",
     "order_no": "0000033382",
     "timestamp": "2026-12-11 23:31:50"
+  },
+  {
+    "mode": "WS_VTS_US",
+    "action": "STOP_LOSS",
+    "code": "PANW",
+    "name": "팔로 알토 네트웍스",
+    "qty": 1,
+    "price": "$433.53",
+    "reason": "⚡ 0.1초 손절 확정 (-8.17% ≤ -8.0%, 3틱 연속)",
+    "status": "성공",
+    "order_no": "0000033520",
+    "timestamp": "2026-12-11 23:32:40"
   }
 ]
