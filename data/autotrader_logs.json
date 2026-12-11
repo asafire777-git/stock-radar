@@ -1210,5 +1210,17 @@
     "status": "성공",
     "order_no": "0000035886",
     "timestamp": "2026-12-12 00:21:35"
+  },
+  {
+    "mode": "VTS_US_LIVE",
+    "action": "BUY",
+    "code": "PANW",
+    "name": "팔로알토",
+    "qty": 1,
+    "price": "$452.23",
+    "reason": "미국 AI A등급(77점) · 상승확률 74.7%",
+    "status": "성공",
+    "order_no": "0000036114",
+    "timestamp": "2026-12-12 00:31:31"
   }
 ]
