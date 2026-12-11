@@ -23,8 +23,14 @@
     "sl_strikes": 0
   },
   "APP": {
-    "peak_rt": -0.53,
+    "peak_rt": -0.02,
     "avg_price": 443.68,
+    "partial_done": false,
+    "sl_strikes": 0
+  },
+  "NFLX": {
+    "peak_rt": -0.41,
+    "avg_price": 60.22,
     "partial_done": false,
     "sl_strikes": 0
   }
