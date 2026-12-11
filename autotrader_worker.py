@@ -266,6 +266,174 @@ def _is_openchat_briefing_window(now_kst: datetime) -> bool:
     return wd <= 4 and 1525 <= hm <= 1545
 
 
+def _is_morning_us_briefing_window(now_kst: datetime) -> bool:
+    """평일 장전(08:10~08:40 KST) 간밤 미국증시 오픈채팅 복붙용 브리핑 발송 창"""
+    wd = now_kst.weekday()
+    hm = now_kst.hour * 100 + now_kst.minute
+    return wd <= 4 and 810 <= hm <= 840
+
+
+def _is_weekly_column_briefing_window(now_kst: datetime) -> bool:
+    """일요일 저녁(19:40~20:15 KST) 주간 퀀트 칼럼 & 제휴 리소스 브리핑 발송 창"""
+    wd = now_kst.weekday()  # 6=일요일
+    hm = now_kst.hour * 100 + now_kst.minute
+    return wd == 6 and 1940 <= hm <= 2015
+
+
+def _fetch_yahoo_quote(symbol: str) -> tuple[float | None, float | None]:
+    """Yahoo Finance Chart API로 미국 지수·종목 최근 종가 및 등락률(%) 초고속 조회"""
+    import requests
+    try:
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5d&interval=1d"
+        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5).json()
+        res = (r.get("chart") or {}).get("result") or []
+        if not res:
+            return None, None
+        closes = [c for c in (((res[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or []) if c is not None]
+        if len(closes) >= 2:
+            prev, curr = float(closes[-2]), float(closes[-1])
+            pct = ((curr - prev) / prev * 100.0) if prev > 0 else 0.0
+            return curr, pct
+        if len(closes) == 1:
+            return float(closes[-1]), 0.0
+    except Exception:
+        pass
+    return None, None
+
+
+def format_openchat_morning_us_briefing(now_kst: datetime) -> str:
+    """평일 08:20 KST 카톡 오픈채팅 복붙용 간밤 미국증시 3줄 + 빅테크 장전 브리핑 (카톡 PC/모바일 깨짐 없는 포맷)"""
+    weekdays = ["월", "화", "수", "목", "금", "토", "일"]
+    date_lbl = f"{now_kst.month}/{now_kst.day}({weekdays[now_kst.weekday()]})"
+
+    # 1. 미국 3대 지수 + 필라델피아 반도체 + VIX 병렬 조회
+    import concurrent.futures
+    syms = [
+        ("^IXIC", "나스닥"),
+        ("^GSPC", "S&P500"),
+        ("^DJI", "다우"),
+        ("^SOX", "필라델피아반도체"),
+        ("^VIX", "VIX"),
+        ("NVDA", "엔비디아"),
+        ("TSLA", "테슬라"),
+        ("AAPL", "애플"),
+        ("MSFT", "마이크로소프트"),
+        ("PLTR", "팔란티어"),
+    ]
+    quotes = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+        futs = {ex.submit(_fetch_yahoo_quote, s): s for s, _ in syms}
+        for f, s in futs.items():
+            try:
+                quotes[s] = f.result(timeout=6.0)
+            except Exception:
+                quotes[s] = (None, None)
+
+    def _fmt_idx(sym: str, dec: int = 2) -> str:
+        val, pct = quotes.get(sym, (None, None))
+        if val is None:
+            return "집계 대기"
+        return f"{val:,.{dec}f} ({pct:+.2f}%)"
+
+    # 원/달러 환율
+    fx = _fetch_naver_market_extras().get("FX", {})
+    fx_val = fx.get("val", "-")
+    fx_pct = f" ({fx['pct']:+.2f}%)" if fx.get("pct") is not None else ""
+
+    # 빅테크 요약
+    tech_lines = []
+    for sym, kor in [("NVDA", "엔비디아"), ("TSLA", "테슬라"), ("AAPL", "애플"), ("MSFT", "마이크로소프트"), ("PLTR", "팔란티어")]:
+        val, pct = quotes.get(sym, (None, None))
+        if val is not None and pct is not None:
+            tech_lines.append(f"- {kor}({sym}): ${val:,.2f} ({pct:+.2f}%)")
+
+    # 오늘 국내장 관전 포인트 자동 해석
+    ixic_pct = quotes.get("^IXIC", (None, None))[1] or 0.0
+    sox_pct = quotes.get("^SOX", (None, None))[1] or 0.0
+    vix_val = quotes.get("^VIX", (None, None))[0] or 18.0
+    if ixic_pct >= 0.8 and sox_pct >= 1.0:
+        kr_view = "미 기술주·반도체 동반 강세! 오늘 국내 반도체·AI·전력 대형주 중심 훈풍이 기대됩니다."
+        kr_tip = "시초가 갭상승 종목 추격보다 09:10~09:30 눌림목 수급 유입 종목을 확인하세요."
+    elif ixic_pct <= -1.0 or vix_val >= 22.0:
+        kr_view = "간밤 미 증시 약세 및 변동성(VIX) 확대. 오늘 국내장 초반 변동성 경계가 필요합니다."
+        kr_tip = "장 초반 투매 구간 무리한 진입을 피하고 외인 선물·현물 수급 전환을 확인하세요."
+    else:
+        kr_view = "간밤 미 증시 혼조 마감. 지수보다 개별 실적·수급 주도 섹터 중심 차별화가 예상됩니다."
+        kr_tip = "개장 직후 거래대금이 빠르게 붙는 상위 주도주 흐름을 중심으로 점검하세요."
+
+    lines = [
+        "<b>[오픈채팅 복붙용 · 미국 장전 브리핑]</b> (점선 아래 복사 → 카톡 일반 채팅창 붙여넣기)",
+        "──────────────",
+        f"[N-Stock 장전 미국증시 요약] {date_lbl}",
+        "",
+        "■ 1. 간밤 미국 증시 마감",
+        f"- 나스닥: {_fmt_idx('^IXIC')}",
+        f"- S&P500: {_fmt_idx('^GSPC')}",
+        f"- 다우존스: {_fmt_idx('^DJI')}",
+        f"- 반도체지수(SOX): {_fmt_idx('^SOX')}",
+        f"- VIX 공포지수: {_fmt_idx('^VIX')}",
+        f"- 원/달러 환율: {fx_val}원{fx_pct}",
+    ]
+    if tech_lines:
+        lines += ["", "■ 2. 주요 AI·빅테크 마감 흐름"] + tech_lines
+    lines += [
+        "",
+        "■ 3. 오늘 국내장 장전 관전 포인트",
+        f"- {kr_view}",
+        f"- 체크: {kr_tip}",
+        "",
+        "▶ 09:00 개장 실시간 AI 퀀트 레이더 (무료)",
+        "https://nstock.kr/radar",
+        "",
+        "※ 본 브리핑은 공개 시장 데이터 요약이며, 특정 종목 매수·매도 권유가 아닙니다.",
+    ]
+    return "\n".join(lines)
+
+
+def format_openchat_weekly_column_briefing(now_kst: datetime) -> str:
+    """일요일 19:50 KST 주간 N-Stock 퀀트 칼럼 + 애드픽 추천 리소스 브리핑 (카톡 깨짐 없는 포맷)"""
+    iso_week = now_kst.isocalendar()[1]
+    col_no = (iso_week % 30) + 1
+    col_title = _fetch_column_title(col_no)
+    col_url = f"https://nstock.kr/columns/{col_no}"
+
+    # 검증 완료된 애드픽(KrisJ) 추천 리소스 6종 주차별 자동 순환
+    weekly_resources = [
+        ("직장인의 주식투자는 달라야 한다 (SSG · 교보문고)", "본업과 병행하며 리스크를 통제하는 직장인 실전 투자 필독서", "https://bitl.bz/wyL1ab"),
+        ("미국 주식이 답이다 2026 (GS SHOP)", "나스닥·NYSE 성장주와 거시 지표 기반 2026 미국주식 실전서", "https://bitl.bz/jhwbLv"),
+        ("홍진채 거인의 어깨 1·2권 세트 (G마켓)", "기업 가치 분석과 흔들리지 않는 투자 철학 스테디셀러 2권 세트", "https://bitl.bz/NaBL2P"),
+        ("절대수익 우량주 매매법 (롯데홈쇼핑)", "검증된 하나의 우량주 패턴으로 수익을 쌓는 실전 매매 가이드", "https://bitl.bz/hhp5uL"),
+        ("주식투자+부동산경매+토지투자 전3권 세트 (Hmall)", "주식과 부동산 자산배분을 한 번에 정리하는 입문 3권 패키지", "https://bitl.bz/21pulS"),
+        ("신용분석사·재무제표 무료 기초회계특강 (애드픽)", "종목 재무제표와 기업 신용 분석 기본기를 다지는 무료 특강", "https://deg.kr/37fd947"),
+    ]
+    res_title, res_desc, res_url = weekly_resources[iso_week % len(weekly_resources)]
+    date_lbl = f"{now_kst.month}/{now_kst.day}(일)"
+
+    lines = [
+        "<b>[오픈채팅 복붙용 · 주간 퀀트 공부 & 추천 리소스]</b> (점선 아래 복사 → 카톡 일반 채팅창 붙여넣기)",
+        "──────────────",
+        f"[N-Stock 주말 퀀트 공부 리포트] {date_lbl}",
+        "",
+        "한 주 고생 많으셨습니다! 내일 월요일 개장을 앞두고 주말 저녁 5분만 투자해 퀀트 원칙을 점검해 보세요.",
+        "",
+        f"■ 이번 주 추천 필독 칼럼 (#{col_no})",
+        f"- {col_title}",
+        col_url,
+        "",
+        "■ 이번 주 투자자 추천 학습 리소스",
+        f"- {res_title}",
+        f"- {res_desc}",
+        res_url,
+        "",
+        "▶ 내일 관심종목 미리 1초 AI 퀀트 점검하기",
+        "https://nstock.kr/radar",
+        "",
+        "※ 본 게시글의 링크를 통해 구매 시 수수료를 제공받습니다.",
+        "※ 모든 정보는 학습·데이터 참고용이며, 특정 종목 매수·매도 권유가 아닙니다.",
+    ]
+    return "\n".join(lines)
+
+
 def _fmt_eok(val_eok: float) -> str:
     """거래대금(억원)을 '1조 4,200억' / '7,200억' 형식으로 읽기 쉽게 포맷"""
     v = int(round(float(val_eok or 0)))
@@ -484,18 +652,38 @@ def main():
     parser.add_argument("--force-kr", action="store_true", help="장외 시간에도 국내 스캔 강제 실행")
     parser.add_argument("--force-us", action="store_true", help="장외 시간에도 미국 스캔 강제 실행")
     parser.add_argument("--test-briefing", action="store_true", help="오픈채팅 복붙용 장마감 시황 초안 출력 테스트")
+    parser.add_argument("--test-morning", action="store_true", help="오픈채팅 복붙용 미국 장전 브리핑 출력 테스트")
+    parser.add_argument("--test-weekly", action="store_true", help="오픈채팅 복붙용 일요일 주간 칼럼·제휴 브리핑 출력 테스트")
     args = parser.parse_args()
 
     now_kst = datetime.now(KST)
     if args.test_briefing:
         print(format_openchat_closing_briefing(now_kst))
         return
+    if args.test_morning:
+        print(format_openchat_morning_us_briefing(now_kst))
+        return
+    if args.test_weekly:
+        print(format_openchat_weekly_column_briefing(now_kst))
+        return
 
-    # 평일 15:25~15:45 KST 장마감 직후: 오픈채팅방 복붙용 공개 시황 초안을 디스코드로 1일 1회 자동 발송
+    # 1) 평일 08:10~08:40 KST: 오픈채팅 복붙용 미국 장전 브리핑 1일 1회 자동 발송
+    if _is_morning_us_briefing_window(now_kst) and _should_send_blocked_only_alert("US", "OPENCHAT_MORNING_US_BRIEFING", now_kst):
+        m_msg = format_openchat_morning_us_briefing(now_kst)
+        m_sent = send_telegram_alert(m_msg)
+        print("🌅 오픈채팅 복붙용 미국 장전 브리핑 발송:", m_sent)
+
+    # 2) 평일 15:25~15:45 KST 장마감 직후: 오픈채팅 복붙용 국내 장마감 리포트 1일 1회 자동 발송
     if _is_openchat_briefing_window(now_kst) and _should_send_blocked_only_alert("KR", "OPENCHAT_CLOSING_BRIEFING", now_kst):
         brief_msg = format_openchat_closing_briefing(now_kst)
         b_sent = send_telegram_alert(brief_msg)
         print("📋 오픈채팅 복붙용 장마감 시황 발송:", b_sent)
+
+    # 3) 일요일 19:40~20:15 KST: 오픈채팅 복붙용 주간 칼럼·제휴 리소스 브리핑 주 1회 자동 발송
+    if _is_weekly_column_briefing_window(now_kst) and _should_send_blocked_only_alert("KR", "OPENCHAT_WEEKLY_BRIEFING", now_kst):
+        w_msg = format_openchat_weekly_column_briefing(now_kst)
+        w_sent = send_telegram_alert(w_msg)
+        print("📚 오픈채팅 복붙용 주간 칼럼·제휴 브리핑 발송:", w_sent)
 
     cfg = load_autotrader_config()
     if cfg.get("kill_switch", False):
