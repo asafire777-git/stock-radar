@@ -734,44 +734,56 @@ def get_system_telemetry():
 def get_ai_prediction_audit_metrics():
     """
     AI 성과 검증실(prediction_history.json) 심층 분석 지표
+    - performance_tracker.py와 100% 동일한 기준 적용:
+      휴장일 및 장중 추적 중(hit is None) 미완료 건은 승률 분모에서 제외하고 별도 집계
     """
+    empty = {
+        "total_predictions": 0,
+        "completed_predictions": 0,
+        "tracking_count": 0,
+        "hit_count": 0,
+        "hit_rate": 0.0,
+        "avg_return": 0.0,
+        "max_return": 0.0,
+        "df_history": pd.DataFrame(),
+    }
     if not os.path.exists(PREDICTION_HISTORY_FILE):
-        return {
-            "total_predictions": 0,
-            "hit_count": 0,
-            "hit_rate": 0.0,
-            "avg_return": 0.0,
-            "max_return": 0.0,
-            "df_history": pd.DataFrame()
-        }
+        return empty
 
     try:
         with open(PREDICTION_HISTORY_FILE, "r", encoding="utf-8") as f:
             history = json.load(f)
             if not history:
-                return {
-                    "total_predictions": 0, "hit_count": 0, "hit_rate": 0.0, "avg_return": 0.0, "max_return": 0.0, "df_history": pd.DataFrame()
-                }
+                return empty
 
-            df = pd.DataFrame(history)
-            total_predictions = len(df)
-            hit_count = len(df[df["hit"] == True])
-            hit_rate = round((hit_count / max(1, total_predictions)) * 100, 1)
+            valid_rows = [
+                r for r in history
+                if not r.get("is_holiday", False) and "휴장" not in str(r.get("status", ""))
+            ]
+            completed_rows = [r for r in valid_rows if r.get("hit") in (True, False)]
+            tracking_rows = [r for r in valid_rows if r.get("hit") is None]
 
-            returns = df["return_rate"].dropna().tolist()
-            avg_return = round(sum(returns) / max(1, len(returns)), 1) if returns else 0.0
-            max_return = max(returns) if returns else 0.0
+            df = pd.DataFrame(completed_rows) if completed_rows else pd.DataFrame(valid_rows)
+            total_predictions = len(valid_rows)
+            completed_predictions = len(completed_rows)
+            tracking_count = len(tracking_rows)
+            hit_count = sum(1 for r in completed_rows if r.get("hit") is True)
+            hit_rate = round((hit_count / completed_predictions) * 100.0, 1) if completed_predictions > 0 else 0.0
+
+            returns = [float(r["return_rate"]) for r in completed_rows if r.get("return_rate") is not None]
+            avg_return = round(sum(returns) / len(returns), 1) if returns else 0.0
+            max_return = round(max(returns), 1) if returns else 0.0
 
             return {
                 "total_predictions": total_predictions,
+                "completed_predictions": completed_predictions,
+                "tracking_count": tracking_count,
                 "hit_count": hit_count,
                 "hit_rate": hit_rate,
                 "avg_return": avg_return,
                 "max_return": max_return,
-                "df_history": df
+                "df_history": df,
             }
     except Exception as e:
         print(f"[Analytics] Error loading prediction history: {e}")
-        return {
-            "total_predictions": 0, "hit_count": 0, "hit_rate": 0.0, "avg_return": 0.0, "max_return": 0.0, "df_history": pd.DataFrame()
-        }
+        return empty

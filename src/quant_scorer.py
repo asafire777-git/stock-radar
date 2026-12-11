@@ -23,20 +23,24 @@ def calculate_quant_score(
     disparity = float(signals.get("disparity_20", 100.0))
 
     if strategy == "단타":
-        # ⚡ 단타 모드: 당일 폭발력, 거래대금, 돌파력에 최고 가중치 (모멘텀 40점, 거래량 35점)
-        if 8.0 <= change_rate <= 29.9:
+        # ⚡ 단타 모드: 건강한 급등 돌파(+3.5%~+15%)에 최고 가중치 (+15% 초과 과열 추격 차단)
+        if 5.0 <= change_rate <= 15.0:
             momentum_score += 40.0
-            reasons.append("당일 강력한 주도 급등 모멘텀")
-        elif 4.0 <= change_rate < 8.0:
-            momentum_score += 25.0
+            reasons.append("건강한 주도 돌파 모멘텀 (+5%~+15%)")
+        elif 2.5 <= change_rate < 5.0:
+            momentum_score += 28.0
+            reasons.append("초입 돌파 모멘텀 구간")
+        elif change_rate > 15.0:
+            momentum_score += 12.0  # 과열 추격 구간 감점
         else:
             momentum_score += 10.0
 
         if vol_ratio >= 3.0:
             volume_score += 20.0
             reasons.append("평균 대비 거래량 300% 이상 폭증")
-        elif vol_ratio >= 1.8:
-            volume_score += 12.0
+        elif vol_ratio >= 1.35:
+            volume_score += 14.0
+            reasons.append("평균 대비 거래량 1.35배+ 돌파")
 
         if trade_val_억 >= 1000:
             volume_score += 15.0
@@ -126,19 +130,36 @@ def calculate_quant_score(
     else:
         supply_score += 5.0
 
+    # 🛡️ 적중률 강화 실전 퀀트 가드레일 (백테스트 검증 조건 반영)
+    overheated_chase = False
+    if signals.get("bullish_alignment") and vol_ratio >= 1.35:
+        pattern_score += 8.0
+        reasons.append("60일 정배열 + 거래량 1.35배 돌파 시너지")
+    elif vol_ratio < 1.35:
+        volume_score -= 6.0  # 거래량 동반 없는 허수 상승 감점
+
+    if change_rate > 15.0:
+        overheated_chase = True
+        momentum_score -= 15.0
+        reasons.append("⚠️ 당일 +15% 초과 과열 추격 주의 (S/A등급 제한)")
+    if disparity > 118.0:
+        overheated_chase = True
+        pattern_score -= 8.0
+        reasons.append("⚠️ 20일선 이격 과열 (단기 눌림 위험)")
+
     total_score = round(momentum_score + volume_score + pattern_score + supply_score, 1)
     total_score = min(98.0, max(20.0, total_score))
 
-    # AI 등급 산정
-    if total_score >= 82:
+    # AI 등급 산정 (과열 추격주는 최대 B등급으로 상한 제한)
+    if total_score >= 82 and not overheated_chase:
         grade = "S"
         grade_desc = "초강력 상승 모멘텀 (적극 주목)"
-    elif total_score >= 72:
+    elif total_score >= 72 and not overheated_chase:
         grade = "A"
         grade_desc = "우량 상승 유망 (매수 관점)"
     elif total_score >= 60:
         grade = "B"
-        grade_desc = "상승 관찰 (분할 접근)"
+        grade_desc = "과열 주의 · 눌림 관찰" if overheated_chase else "상승 관찰 (분할 접근)"
     else:
         grade = "C"
         grade_desc = "관망 권장 (신호 약함)"

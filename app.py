@@ -4728,16 +4728,67 @@ if _is_market_scan_menu:
 
 
 
+@st.cache_data(ttl=600, show_spinner=False)
+def _cached_picks_news_veto(items_key: tuple) -> dict:
+    """추천주 상위 후보군에 대한 실시간 AI 뉴스·공시 악재 VETO 병렬 검사 (10분 캐시)"""
+    import concurrent.futures
+    from src.news_sentiment import analyze_stock_news_risk
+    out = {}
+    if not items_key:
+        return out
+
+    def _chk(pair):
+        code, name = pair
+        try:
+            return code, analyze_stock_news_risk(code, name, is_us=False)
+        except Exception:
+            return code, {"verdict": "NEUTRAL", "reason": ""}
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+        for f in [ex.submit(_chk, p) for p in items_key]:
+            try:
+                cd, res = f.result(timeout=4.0)
+                out[cd] = res
+            except Exception:
+                pass
+    return out
+
+
 # ====================================================
 # TAB 1: AI 퀀트 추천 TOP 20 렌더러 함수
 # ====================================================
 def render_ai_picks_tab(candidates, preset_style, is_dark):
     st.subheader(f"🎯 [{preset_style}] AI 퀀트 추천 TOP 20 (원픽 & 상승 유망주)")
-    st.caption("AI가 거래대금, 큰손 수급, 차트 정배열, 기술 지표를 종합 분석해 엄선한 오늘의 핵심 주도주 포트폴리오입니다.")
+    st.caption("AI가 거래대금, 큰손 수급, 60일 정배열·거래량 1.35배 돌파, 뉴스 악재 VETO 필터를 종합 적용해 엄선한 오늘의 핵심 주도주입니다.")
     if candidates:
         df_ai = pd.DataFrame(candidates)
-        df_ai = df_ai.sort_values(by=["total_score", "upside_prob"], ascending=False).reset_index(drop=True).head(20)
+        df_ai = df_ai.sort_values(by=["total_score", "upside_prob"], ascending=False).reset_index(drop=True)
+
+        # 🛡️ 적중률 강화 필터: 상위 12개 후보 실시간 뉴스 악재(거래정지·유상증자·관리종목 등) VETO 차단
+        veto_blocked_items = []
+        try:
+            top_check_pairs = tuple((str(r["code"]), str(r["name"])) for _, r in df_ai.head(12).iterrows())
+            news_map = _cached_picks_news_veto(top_check_pairs)
+            veto_codes = set()
+            for cd, nres in news_map.items():
+                if nres.get("verdict") == "CRITICAL_RISK":
+                    veto_codes.add(cd)
+                    nm_match = df_ai.loc[df_ai["code"].astype(str) == cd, "name"]
+                    nm_str = str(nm_match.iloc[0]) if not nm_match.empty else cd
+                    veto_blocked_items.append(f"{nm_str}({cd}) — {nres.get('reason', '치명적 악재 감지')}")
+            if veto_codes and len(df_ai) > len(veto_codes):
+                df_ai = df_ai[~df_ai["code"].astype(str).isin(veto_codes)].reset_index(drop=True)
+        except Exception:
+            pass
+
+        df_ai = df_ai.head(20).reset_index(drop=True)
         df_ai["rank"] = df_ai.index + 1
+
+        if veto_blocked_items:
+            st.warning(
+                "🛡️ **AI 뉴스 악재 VETO 자동 차단 (적중률 보호)**: "
+                + " | ".join(veto_blocked_items[:3])
+            )
 
         # 🌐 [Gemini 4 Argon] 시장 인텔리전스 & 수급 기상도 배너
         try:
@@ -5556,10 +5607,99 @@ def render_performance_tab_fragment(is_dark_mode: bool):
                             show_stock_chart_dialog(r_code, r_name, is_dark_mode)
 
 
+@st.cache_data(ttl=120, show_spinner=False)
+def _cached_live_autotrader_audit():
+    """KIS 자동매매 영구 감사 장부(체결 로그 + 일별 자산 장부) 클라우드 동기화 조회 (2분 캐시)"""
+    from src.auto_trader import load_trade_logs, load_equity_ledger
+    logs = load_trade_logs() or []
+    ledger = load_equity_ledger() or []
+    exits = []
+    tp_cnt = 0
+    sl_cnt = 0
+    for row in logs:
+        if "성공" not in str(row.get("status", "")):
+            continue
+        act = str(row.get("action", "")).upper()
+        if act not in ("SELL", "PARTIAL_TAKE_PROFIT", "TRAILING_STOP", "STOP_LOSS", "EMERGENCY_STOP_LOSS"):
+            continue
+        rsn = str(row.get("reason", ""))
+        is_sl = ("손절" in rsn) or ("STOP_LOSS" in act)
+        if is_sl:
+            sl_cnt += 1
+            badge = "🛑 손절"
+        else:
+            tp_cnt += 1
+            badge = "🎯 익절"
+        mode_u = str(row.get("mode", "")).upper()
+        mkt_s = "🇺🇸 미국" if "US" in mode_u else "🇰🇷 국내"
+        px = row.get("price", "-")
+        px_s = str(px) if isinstance(px, str) and ("$" in px or "원" in px) else (f"{int(float(px)):,}원" if str(px).replace(".", "", 1).isdigit() else str(px))
+        exits.append({
+            "체결 시각": str(row.get("timestamp", "")),
+            "시장": mkt_s,
+            "구분": badge,
+            "종목": f"{row.get('name', '')} ({row.get('code', '')})",
+            "수량": f"{int(row.get('qty', 0))}주",
+            "체결가": px_s,
+            "청산 사유": rsn,
+        })
+    exits.sort(key=lambda x: x["체결 시각"], reverse=True)
+    tot_exits = tp_cnt + sl_cnt
+    win_rt = round((tp_cnt / tot_exits) * 100.0, 1) if tot_exits > 0 else 0.0
+
+    latest_kr = next((r for r in reversed(ledger) if r.get("market") == "KR"), None)
+    latest_us = next((r for r in reversed(ledger) if r.get("market") == "US"), None)
+    mdds = [float(r.get("mdd_pct", 0.0)) for r in ledger if r.get("mdd_pct") is not None]
+    worst_mdd = round(min(mdds), 2) if mdds else 0.0
+    return {
+        "total_exits": tot_exits,
+        "tp_count": tp_cnt,
+        "sl_count": sl_cnt,
+        "win_rate": win_rt,
+        "worst_mdd": worst_mdd,
+        "latest_kr": latest_kr,
+        "latest_us": latest_us,
+        "exits": exits,
+    }
+
+
+def render_live_autotrader_audit_panel(is_dark: bool):
+    """성과 검증실 하단: KIS 자동매매 실제 체결·청산 감사 장부 실시간 연동 섹션"""
+    try:
+        aud = _cached_live_autotrader_audit()
+    except Exception:
+        return
+    if aud.get("total_exits", 0) <= 0:
+        return
+
+    st.markdown("---")
+    st.markdown("#### 🤖 N-Stock AI 자동매매 실체결 검증 성적표 (KIS VTS 영구 감사 장부)")
+    st.caption("단순 종가 추적이 아닌, 실제 50% 분할익절·트레일링 스탑·3틱 칼손절이 실시간 체결된 투명 감사 기록입니다.")
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("실체결 청산 승률", f"{aud['win_rate']:.1f}%", delta=f"익절 {aud['tp_count']}건 / 손절 {aud['sl_count']}건")
+    c2.metric("누적 실체결 청산", f"{aud['total_exits']}건", delta="국내 + 미국 통합", delta_color="off")
+    if aud.get("latest_us"):
+        u_eval = int(aud["latest_us"].get("total_eval_krw", 10000000))
+        u_ret = round(((u_eval - 10000000) / 10000000) * 100.0, 2)
+        c3.metric("통합 순자산 수익률", f"{u_ret:+.2f}%", delta=f"평가 {u_eval:,}원")
+    elif aud.get("latest_kr"):
+        k_eval = int(aud["latest_kr"].get("total_eval_krw", 10000000))
+        k_ret = round(((k_eval - 10000000) / 10000000) * 100.0, 2)
+        c3.metric("국내 계좌 수익률", f"{k_ret:+.2f}%", delta=f"평가 {k_eval:,}원")
+    else:
+        c3.metric("통합 순자산 수익률", "-")
+    c4.metric("누적 최대 낙폭 (MDD)", f"{aud['worst_mdd']:+.2f}%", delta="리스크 방어 실측", delta_color="off")
+
+    with st.expander(f"🧾 최근 AI 자동매매 실체결 청산 내역 보기 (최신 {min(20, len(aud['exits']))}건)", expanded=True):
+        st.dataframe(pd.DataFrame(aud["exits"][:20]), use_container_width=True, hide_index=True)
+
+
 def render_performance_tab_view(is_dark):
     st.subheader("🏆 AI 예측 성과 검증실 (실제 적중률 & 하락 종목 실전 복기)")
     st.caption("AI가 추천했던 종목들이 실제로 상승했는지, 하락했는지를 투명하게 검증합니다. 적중한 종목의 실제 최고 수익률과, 하락/조정 종목에 대한 AI 심층 원인 진단 및 실전 대응 수칙을 확인하세요.")
     render_performance_tab_fragment(is_dark)
+    render_live_autotrader_audit_panel(is_dark)
 
 
 # ====================================================

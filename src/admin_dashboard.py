@@ -520,11 +520,18 @@ def render_admin_dashboard(is_dark: bool = False):
 
     if not df_hist.empty and "return_rate" in df_hist.columns and len(df_hist) > 0:
         col_hist1, col_hist2, col_hist3 = st.columns([1, 1, 2])
+        _comp_cnt = audit.get("completed_predictions", audit.get("total_predictions", 0))
+        _trk_cnt = audit.get("tracking_count", 0)
         with col_hist1:
-            st.metric("누적 추천 종목수", f"{audit.get('total_predictions', 0)}개")
+            st.metric(
+                "확정 검증 종목수",
+                f"{_comp_cnt}개",
+                delta=f"장중 추적 중 {_trk_cnt}개 제외" if _trk_cnt > 0 else "전체 확정 완료",
+                delta_color="off",
+            )
             st.metric("목표가(+5%) 도달 성공", f"{audit.get('hit_count', 0)}개")
         with col_hist2:
-            st.metric("누적 승률 (적중률)", f"{audit.get('hit_rate', 0)}%")
+            st.metric("확정 누적 승률 (적중률)", f"{audit.get('hit_rate', 0)}%")
             st.metric("역대 최고 단일 수익률", f"+{audit.get('max_return', 0)}%")
         with col_hist3:
             st.caption("📊 AI 추천 종목들의 사후 수익률(%) 분포")
