@@ -7,18 +7,23 @@
   "_daily_loss_latch": {
     "2026-12-11:US": "일일 손실 한도(-3.0%) 도달 — 금일 장 마감까지 신규 매수 영구 잠금"
   },
-  "IONQ": {
-    "peak_rt": 1.3,
+  "016880": {
+    "peak_rt": -3.68,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "PANW": {
-    "peak_rt": -3.09,
+  "212560": {
+    "peak_rt": 5.3,
     "partial_done": false,
     "sl_strikes": 0
   },
-  "RDDT": {
-    "peak_rt": 3.39,
+  "389500": {
+    "peak_rt": -1.49,
+    "partial_done": false,
+    "sl_strikes": 0
+  },
+  "453450": {
+    "peak_rt": 4.42,
     "partial_done": false,
     "sl_strikes": 0
   }
