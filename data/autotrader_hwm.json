@@ -17,7 +17,7 @@
     "sl_strikes": 0
   },
   "AVGO": {
-    "peak_rt": 2.5,
+    "peak_rt": 3.15,
     "avg_price": 333.69,
     "partial_done": false,
     "sl_strikes": 0
@@ -35,7 +35,7 @@
     "sl_strikes": 0
   },
   "PANW": {
-    "peak_rt": 0.16,
+    "peak_rt": 0.69,
     "avg_price": 450.25,
     "partial_done": false,
     "sl_strikes": 0
