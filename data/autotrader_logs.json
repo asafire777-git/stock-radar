@@ -1150,5 +1150,17 @@
     "status": "성공",
     "order_no": "0000029535",
     "timestamp": "2026-12-11 14:43:54"
+  },
+  {
+    "mode": "WS_VTS_US",
+    "action": "STOP_LOSS",
+    "code": "IONQ",
+    "name": "아이온큐",
+    "qty": 11,
+    "price": "$29.25",
+    "reason": "⚡ 0.1초 손절 확정 (-8.08% ≤ -8.0%, 3틱 연속)",
+    "status": "성공",
+    "order_no": "0000033382",
+    "timestamp": "2026-12-11 23:31:50"
   }
 ]
