@@ -30,12 +30,29 @@ async function run() {
 
   try {
     const targetUrl = 'https://nstock-radar.streamlit.app/';
-    console.log(`🌐 Navigating to ${targetUrl}...`);
-
-    await page.goto(targetUrl, {
-      waitUntil: 'domcontentloaded',
-      timeout: 60000
-    });
+    let loaded = false;
+    let lastErr = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        console.log(`🌐 Navigating to ${targetUrl} (attempt ${attempt}/2)...`);
+        await page.goto(targetUrl, {
+          waitUntil: 'domcontentloaded',
+          timeout: 60000
+        });
+        loaded = true;
+        break;
+      } catch (e) {
+        lastErr = e;
+        console.warn(`⚠️ Attempt ${attempt} failed: ${e.message}`);
+        if (attempt < 2) {
+          console.log('⏳ Retrying in 5s...');
+          await page.waitForTimeout(5000);
+        }
+      }
+    }
+    if (!loaded) {
+      throw lastErr || new Error('Failed to load Streamlit app after 2 attempts');
+    }
 
     console.log('⏳ Page loaded. Waiting 5s for UI hydration...');
     await page.waitForTimeout(5000);
@@ -57,10 +74,14 @@ async function run() {
       console.log('✨ Active session registered with Streamlit Cloud.');
     }
 
-    // Ping official domain as well
-    console.log('🌐 Pinging https://nstock.kr/radar...');
-    await page.goto('https://nstock.kr/radar', { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForTimeout(5000);
+    // Ping official domain as well (non-fatal if edge hiccups)
+    try {
+      console.log('🌐 Pinging https://nstock.kr/radar...');
+      await page.goto('https://nstock.kr/radar', { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await page.waitForTimeout(5000);
+    } catch (pingErr) {
+      console.warn('⚠️ Secondary domain ping warning (non-fatal):', pingErr.message);
+    }
 
     console.log('====================================================');
     console.log('🎉 Keep-Alive & Auto-Wakeup completed with 100% success!');
