@@ -17,25 +17,25 @@
     "sl_strikes": 0
   },
   "AVGO": {
-    "peak_rt": 0.81,
+    "peak_rt": 1.59,
     "avg_price": 333.69,
     "partial_done": false,
     "sl_strikes": 0
   },
   "APP": {
-    "peak_rt": -0.02,
+    "peak_rt": 0.55,
     "avg_price": 443.68,
     "partial_done": false,
     "sl_strikes": 0
   },
   "NFLX": {
-    "peak_rt": 0.0,
+    "peak_rt": 0.94,
     "avg_price": 60.22,
     "partial_done": false,
     "sl_strikes": 0
   },
   "PANW": {
-    "peak_rt": -1.3,
+    "peak_rt": 0.05,
     "avg_price": 450.25,
     "partial_done": false,
     "sl_strikes": 0
