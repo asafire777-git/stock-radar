@@ -275,14 +275,14 @@
   {
     "date": "2026-12-14",
     "market": "KR",
-    "total_eval_krw": 11171362,
+    "total_eval_krw": 11173972,
     "cash_krw": 10516042,
-    "stock_eval_krw": 655320,
-    "eval_profit_krw": -3205,
-    "eval_profit_rate": -0.49,
+    "stock_eval_krw": 657930,
+    "eval_profit_krw": -595,
+    "eval_profit_rate": -0.09,
     "holdings_count": 3,
     "peak_equity_krw": 11194986,
-    "mdd_pct": -0.21,
-    "updated_at": "2026-12-14 12:51 KST"
+    "mdd_pct": -0.19,
+    "updated_at": "2026-12-14 13:01 KST"
   }
 ]
