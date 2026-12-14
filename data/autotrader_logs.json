@@ -1246,5 +1246,17 @@
     "status": "성공",
     "order_no": "0008201800",
     "timestamp": "2026-12-14 10:11:38"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "039420",
+    "name": "케이엘넷",
+    "qty": 74,
+    "price": 3070,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0008776700",
+    "timestamp": "2026-12-14 10:21:35"
   }
 ]
