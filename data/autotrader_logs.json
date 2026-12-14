@@ -1234,5 +1234,17 @@
     "status": "성공",
     "order_no": "0005356300",
     "timestamp": "2026-12-14 09:31:40"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "199550",
+    "name": "레이저옵텍",
+    "qty": 63,
+    "price": 3560,
+    "reason": "AI A등급(79점) · 상승확률 83.6%",
+    "status": "성공",
+    "order_no": "0008201800",
+    "timestamp": "2026-12-14 10:11:38"
   }
 ]
