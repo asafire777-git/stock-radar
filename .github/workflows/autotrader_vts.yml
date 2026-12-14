@@ -29,6 +29,27 @@ jobs:
         run: |
           pip install --quiet requests pandas numpy scikit-learn lightgbm beautifulsoup4 lxml streamlit finance-datareader
 
+      - name: Get KST Date & Mode for 1/Day KIS Token Cache
+        id: kst_meta
+        env:
+          TRADING_MODE: ${{ secrets.TRADING_MODE }}
+          KIS_LIVE_ARMED: ${{ secrets.KIS_LIVE_ARMED }}
+        run: |
+          echo "date=$(TZ=Asia/Seoul date +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          if [ "$TRADING_MODE" = "LIVE" ] && [ "$KIS_LIVE_ARMED" = "YES" ]; then
+            echo "mode=live" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=vts" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Cache KIS OAuth Token (KIS 1-per-day Policy)
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/kis_live_token.json
+            data/kis_vts_token.json
+          key: kis-oauth-token-${{ steps.kst_meta.outputs.mode }}-${{ steps.kst_meta.outputs.date }}
+
       - name: Run N-Stock VTS Auto-Trading Worker
         env:
           KIS_VTS_APP_KEY: ${{ secrets.KIS_VTS_APP_KEY }}
