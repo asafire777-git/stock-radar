@@ -1222,5 +1222,17 @@
     "status": "성공",
     "order_no": "0000036114",
     "timestamp": "2026-12-12 00:31:31"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "204270",
+    "name": "제이앤티씨",
+    "qty": 11,
+    "price": 19340,
+    "reason": "AI S등급(84점) · 상승확률 86.7%",
+    "status": "성공",
+    "order_no": "0005356300",
+    "timestamp": "2026-12-14 09:31:40"
   }
 ]
