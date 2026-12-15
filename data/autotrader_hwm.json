@@ -1,18 +1,19 @@
 {
   "_alert_dedup": {
-    "2026-12-15:US:OPENCHAT_MORNING_US_BRIEFING": "08:21:18"
+    "2026-12-15:US:OPENCHAT_MORNING_US_BRIEFING": "08:21:18",
+    "2026-12-15:KR:국내 지수 실시간 급락 브레이크 발동": "09:41:23"
   },
   "_daily_loss_latch": {
     "2026-12-11:US": "일일 손실 한도(-3.0%) 도달 — 금일 장 마감까지 신규 매수 영구 잠금"
   },
   "204270": {
-    "peak_rt": 2.93,
+    "peak_rt": 2.21,
     "avg_price": 19430.0,
     "partial_done": false,
     "sl_strikes": 0
   },
   "199550": {
-    "peak_rt": 1.26,
+    "peak_rt": -0.14,
     "avg_price": 3565.0,
     "partial_done": false,
     "sl_strikes": 0
