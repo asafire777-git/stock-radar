@@ -1366,5 +1366,17 @@
     "status": "성공",
     "order_no": "0019557500",
     "timestamp": "2026-12-16 14:10:57"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "032790",
+    "name": "엠젠솔루션",
+    "qty": 190,
+    "price": 1196,
+    "reason": "AI A등급(79점) · 상승확률 83.6%",
+    "status": "성공",
+    "order_no": "0019584000",
+    "timestamp": "2026-12-16 14:11:30"
   }
 ]
