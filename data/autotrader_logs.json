@@ -1318,5 +1318,17 @@
     "status": "성공",
     "order_no": "0012242500",
     "timestamp": "2026-12-16 11:11:41"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "118990",
+    "name": "모트렉스",
+    "qty": 35,
+    "price": 6480,
+    "reason": "AI A등급(80점) · 상승확률 84.3%",
+    "status": "성공",
+    "order_no": "0013287900",
+    "timestamp": "2026-12-16 11:31:45"
   }
 ]
