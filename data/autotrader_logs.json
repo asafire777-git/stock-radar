@@ -1306,5 +1306,17 @@
     "status": "성공",
     "order_no": "0010638200",
     "timestamp": "2026-12-16 10:44:13"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "077500",
+    "name": "유니퀘스트",
+    "qty": 8,
+    "price": 12840,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0012242500",
+    "timestamp": "2026-12-16 11:11:41"
   }
 ]
