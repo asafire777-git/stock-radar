@@ -1282,5 +1282,17 @@
     "status": "성공",
     "order_no": "0009307200",
     "timestamp": "2026-12-14 10:31:39"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "396270",
+    "name": "넥스트칩",
+    "qty": 66,
+    "price": 1704,
+    "reason": "AI A등급(80점) · 상승확률 84.3%",
+    "status": "성공",
+    "order_no": "0007690600",
+    "timestamp": "2026-12-16 10:01:39"
   }
 ]
