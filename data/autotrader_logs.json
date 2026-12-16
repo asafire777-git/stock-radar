@@ -1330,5 +1330,17 @@
     "status": "성공",
     "order_no": "0013287900",
     "timestamp": "2026-12-16 11:31:45"
+  },
+  {
+    "mode": "WS_LIVE_KR",
+    "action": "PARTIAL_TAKE_PROFIT",
+    "code": "199550",
+    "name": "레이저옵텍",
+    "qty": 31,
+    "price": "4,200원",
+    "reason": "⚡ 0.1초 1차 50% 분할익절 (+17.81% ≥ +16.0%)",
+    "status": "성공",
+    "order_no": "0019370400",
+    "timestamp": "2026-12-16 14:06:16"
   }
 ]
