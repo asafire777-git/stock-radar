@@ -1294,5 +1294,17 @@
     "status": "성공",
     "order_no": "0007690600",
     "timestamp": "2026-12-16 10:01:39"
+  },
+  {
+    "mode": "WS_LIVE_KR",
+    "action": "TRAILING_STOP",
+    "code": "396270",
+    "name": "넥스트칩",
+    "qty": 66,
+    "price": "1,802원",
+    "reason": "⚡ 0.1초 트레일링 스탑 (고점 +9.81% → +5.20%)",
+    "status": "성공",
+    "order_no": "0010638200",
+    "timestamp": "2026-12-16 10:44:13"
   }
 ]
