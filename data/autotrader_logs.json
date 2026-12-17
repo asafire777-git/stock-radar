@@ -1390,5 +1390,17 @@
     "status": "성공",
     "order_no": "0005614900",
     "timestamp": "2026-12-17 09:34:54"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "000370",
+    "name": "한화손해보험",
+    "qty": 31,
+    "price": 7320,
+    "reason": "AI S등급(94점) · 상승확률 92.9%",
+    "status": "성공",
+    "order_no": "0006005700",
+    "timestamp": "2026-12-17 09:41:35"
   }
 ]
