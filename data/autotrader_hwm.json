@@ -12,7 +12,7 @@
     "sl_strikes": 0
   },
   "077500": {
-    "peak_rt": 5.89,
+    "peak_rt": 6.12,
     "avg_price": 12900.0,
     "partial_done": false,
     "sl_strikes": 0
@@ -26,6 +26,12 @@
   "032790": {
     "peak_rt": -0.01,
     "avg_price": 1200.0,
+    "partial_done": false,
+    "sl_strikes": 0
+  },
+  "000370": {
+    "peak_rt": 1.22,
+    "avg_price": 7320.0,
     "partial_done": false,
     "sl_strikes": 0
   }
