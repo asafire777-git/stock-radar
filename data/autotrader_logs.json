@@ -1402,5 +1402,17 @@
     "status": "성공",
     "order_no": "0006005700",
     "timestamp": "2026-12-17 09:41:35"
+  },
+  {
+    "mode": "WS_LIVE_KR",
+    "action": "TRAILING_STOP",
+    "code": "077500",
+    "name": "유니퀘스트",
+    "qty": 8,
+    "price": "13,430원",
+    "reason": "⚡ 0.1초 트레일링 스탑 (고점 +8.14% → +4.11%)",
+    "status": "성공",
+    "order_no": "0002979000",
+    "timestamp": "2026-12-18 09:04:30"
   }
 ]
