@@ -1414,5 +1414,17 @@
     "status": "성공",
     "order_no": "0002979000",
     "timestamp": "2026-12-18 09:04:30"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "371950",
+    "name": "풍원정밀",
+    "qty": 66,
+    "price": 3445,
+    "reason": "AI A등급(79점) · 상승확률 83.6%",
+    "status": "성공",
+    "order_no": "0004732500",
+    "timestamp": "2026-12-18 09:21:45"
   }
 ]
