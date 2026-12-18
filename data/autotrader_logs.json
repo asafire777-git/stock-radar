@@ -1426,5 +1426,17 @@
     "status": "성공",
     "order_no": "0004732500",
     "timestamp": "2026-12-18 09:21:45"
+  },
+  {
+    "mode": "WS_LIVE_KR",
+    "action": "TRAILING_STOP",
+    "code": "371950",
+    "name": "풍원정밀",
+    "qty": 66,
+    "price": "3,690원",
+    "reason": "⚡ 0.1초 트레일링 스탑 (고점 +14.66% → +8.21%)",
+    "status": "성공",
+    "order_no": "0007385900",
+    "timestamp": "2026-12-18 09:55:00"
   }
 ]
