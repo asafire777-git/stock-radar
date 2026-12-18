@@ -1438,5 +1438,17 @@
     "status": "성공",
     "order_no": "0007385900",
     "timestamp": "2026-12-18 09:55:00"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "297890",
+    "name": "HB솔루션",
+    "qty": 136,
+    "price": 1670,
+    "reason": "AI A등급(79점) · 상승확률 83.6%",
+    "status": "성공",
+    "order_no": "0007932800",
+    "timestamp": "2026-12-18 10:01:34"
   }
 ]
