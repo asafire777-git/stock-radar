@@ -515,8 +515,9 @@ def format_openchat_weekly_column_briefing(now_kst: datetime) -> str:
     col_title = _fetch_column_title(col_no)
     col_url = f"https://nstock.kr/columns/{col_no}"
 
-    # 검증 완료된 애드픽(KrisJ) 추천 리소스 6종 주차별 자동 순환
+    # 검증 완료된 파트너 추천 리소스 (TradingView + 애드픽 KrisJ) 주차별 자동 순환
     weekly_resources = [
+        ("TradingView 실시간 프로 차트 (공식 파트너 · $15 할인 쿠폰)", "코스피·코스닥·나스닥 실시간 고해상도 차트와 보조지표 분석 툴 (유료 플랜 가입 시 $15 할인)", "https://kr.tradingview.com/?aff_id=1178133&aff_sub=nstock_openchat"),
         ("직장인의 주식투자는 달라야 한다 (SSG · 교보문고)", "본업과 병행하며 리스크를 통제하는 직장인 실전 투자 필독서", "https://bitl.bz/wyL1ab"),
         ("미국 주식이 답이다 2026 (GS SHOP)", "나스닥·NYSE 성장주와 거시 지표 기반 2026 미국주식 실전서", "https://bitl.bz/jhwbLv"),
         ("홍진채 거인의 어깨 1·2권 세트 (G마켓)", "기업 가치 분석과 흔들리지 않는 투자 철학 스테디셀러 2권 세트", "https://bitl.bz/NaBL2P"),

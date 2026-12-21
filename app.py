@@ -3778,6 +3778,22 @@ def render_stock_detailed_section(code: str, name: str, is_dark: bool, in_modal:
         },
     )
 
+    # 3-1. TradingView 공식 파트너 종목별 실시간 프로 차트 딥링크 (aff_id=1178133 · $15 공식 할인)
+    _tv_sym = str(code).strip().upper() if is_ovs else f"KRX%3A{str(code).strip().zfill(6)}"
+    _tv_url = f"https://kr.tradingview.com/chart/?symbol={_tv_sym}&aff_id=1178133&aff_sub=nstock_radar"
+    tv_c1, tv_c2 = st.columns([2.2, 1.3])
+    with tv_c1:
+        st.caption(
+            "📊 더 정밀한 추세선·보조지표·다중 차트가 필요하신가요? "
+            "(파트너 링크로 유료 플랜 가입 시 **$15 공식 할인 쿠폰** 적용 · N-Stock 제휴 파트너)"
+        )
+    with tv_c2:
+        st.link_button(
+            f"📈 TradingView '{name}' 프로 차트 열기 ↗",
+            _tv_url,
+            use_container_width=True,
+        )
+
     # 4. 하단 상세: 초보자 실전 매매 가이드 + 외인/기관 일별 수급 현황 (해외주식은 미국 수급 가이드)
     raw_reasons = quant_res.get("key_reasons", [])
     if isinstance(raw_reasons, list):
