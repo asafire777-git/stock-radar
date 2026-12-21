@@ -515,15 +515,16 @@ def format_openchat_weekly_column_briefing(now_kst: datetime) -> str:
     col_title = _fetch_column_title(col_no)
     col_url = f"https://nstock.kr/columns/{col_no}"
 
-    # 검증 완료된 파트너 추천 리소스 (TradingView + 애드픽 KrisJ) 주차별 자동 순환
+    # 검증 완료된 파트너 추천 리소스 (TradingView + 고단가 트레이딩 모니터 + 애드픽 KrisJ) 주차별 자동 순환
     weekly_resources = [
         ("TradingView 실시간 프로 차트 (공식 파트너 · $15 할인 쿠폰)", "코스피·코스닥·나스닥 실시간 고해상도 차트와 보조지표 분석 툴 (유료 플랜 가입 시 $15 할인)", "https://kr.tradingview.com/?aff_id=1178133&aff_sub=nstock_openchat"),
-        ("직장인의 주식투자는 달라야 한다 (SSG · 교보문고)", "본업과 병행하며 리스크를 통제하는 직장인 실전 투자 필독서", "https://bitl.bz/wyL1ab"),
-        ("미국 주식이 답이다 2026 (GS SHOP)", "나스닥·NYSE 성장주와 거시 지표 기반 2026 미국주식 실전서", "https://bitl.bz/jhwbLv"),
-        ("홍진채 거인의 어깨 1·2권 세트 (G마켓)", "기업 가치 분석과 흔들리지 않는 투자 철학 스테디셀러 2권 세트", "https://bitl.bz/NaBL2P"),
-        ("절대수익 우량주 매매법 (롯데홈쇼핑)", "검증된 하나의 우량주 패턴으로 수익을 쌓는 실전 매매 가이드", "https://bitl.bz/hhp5uL"),
-        ("주식투자+부동산경매+토지투자 전3권 세트 (Hmall)", "주식과 부동산 자산배분을 한 번에 정리하는 입문 3권 패키지", "https://bitl.bz/21pulS"),
+        ("삼성전자 뷰피니티 S7 32인치 4K 트레이딩 모니터 (G마켓)", "4분할 멀티 차트·호가창·재무제표를 선명하게 확인하는 32인치 4K UHD 모니터", "https://bitl.bz/vqss8z"),
+        ("LG전자 34U511A 34인치 울트라와이드 IPS 모니터 (Hmall)", "21:9 와이드 화면에 HTS와 N-Stock AI 레이더를 나란히 띄우는 멀티태스킹 모니터", "https://bitl.bz/KK3DRb"),
+        ("삼성전자 스마트모니터 M7 32인치 4K UHD (SSG)", "PC 연결 및 단독 앱 실행을 지원하는 32인치 4K 베스트셀러 트레이딩 모니터", "https://bitl.bz/aqh7Ze"),
+        ("LG 27U731SAW 27인치 4K USB-PD 스마트모니터 (Hmall)", "노트북 케이블 하나로 충전과 4K 차트 확장을 동시에 해결하는 직장인 데스크 모니터", "https://bitl.bz/DQste2"),
+        ("LG 32U731SAW 32인치 4K UHD IPS 스마트모니터 (롯데홈쇼핑)", "넓은 시야각의 32인치 IPS 4K 패널로 장중 멀티 차트 모니터링에 최적화된 모델", "https://bitl.bz/DagraB"),
         ("신용분석사·재무제표 무료 기초회계특강 (애드픽)", "종목 재무제표와 기업 신용 분석 기본기를 다지는 무료 특강", "https://deg.kr/37fd947"),
+        ("직장인의 주식투자는 달라야 한다 (SSG · 교보문고)", "본업과 병행하며 리스크를 통제하는 직장인 실전 투자 필독서", "https://bitl.bz/wyL1ab"),
     ]
     res_title, res_desc, res_url = weekly_resources[iso_week % len(weekly_resources)]
     date_lbl = f"{now_kst.month}/{now_kst.day}(일)"
