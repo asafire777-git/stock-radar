@@ -199,13 +199,53 @@ def _is_closing_report_window(market: str, now_kst: datetime) -> bool:
     return 1508 <= hm <= 1525
 
 
+def _record_daily_activity(market: str, res: dict, now_kst: datetime) -> dict:
+    """장중 10분 사이클마다 스캔·필터·차단 사유를 _daily_activity에 누적 기록 (장마감 결산 리포트용)"""
+    today = now_kst.strftime("%Y-%m-%d")
+    key = f"{today}:{str(market or 'KR').upper()}"
+    try:
+        hwm = load_hwm_state()
+        act_map = hwm.get("_daily_activity")
+        if not isinstance(act_map, dict):
+            act_map = {}
+        # 어제 이전 기록 자동 정리
+        act_map = {k: v for k, v in act_map.items() if str(k).startswith(today + ":")}
+        rec = act_map.get(key)
+        if not isinstance(rec, dict):
+            rec = {
+                "cycles": 0,
+                "blocked_reasons": [],
+                "timing_blocked": 0,
+                "news_blocked": 0,
+                "committee_blocked": 0,
+            }
+        rec["cycles"] = int(rec.get("cycles", 0)) + 1
+        rec["timing_blocked"] = int(rec.get("timing_blocked", 0)) + len(res.get("timing_blocked") or [])
+        rec["news_blocked"] = int(rec.get("news_blocked", 0)) + len(res.get("news_blocked") or [])
+        rec["committee_blocked"] = int(rec.get("committee_blocked", 0)) + len(res.get("committee_blocked") or [])
+        br = str(res.get("blocked_reason") or "").strip()
+        if br:
+            br_short = br.split("(")[0].split("—")[0].strip()
+            existing = list(rec.get("blocked_reasons") or [])
+            if br_short and br_short not in existing and len(existing) < 4:
+                existing.append(br_short)
+            rec["blocked_reasons"] = existing
+        act_map[key] = rec
+        hwm["_daily_activity"] = act_map
+        save_hwm_state(hwm)
+        return rec
+    except Exception:
+        return {}
+
+
 def format_daily_closing_report(market: str, snap: dict, res: dict, now_kst: datetime) -> str:
-    """하루 1회 장 마감 종합 결산 리포트 포맷팅"""
+    """하루 1회 장 마감 종합 결산 리포트 포맷팅 (매매 종목 상세 + 무매매/대기 사유 자동 정리 포함)"""
     from src.kis_broker import get_trading_mode
     mkt = str(market or "KR").upper()
     mode_lbl = "🔴 실전 LIVE" if get_trading_mode() == "LIVE" else "🛡️ 모의 VTS"
     mkt_lbl = "🇺🇸 미국" if mkt == "US" else "🇰🇷 국내"
     today = now_kst.strftime("%Y-%m-%d")
+    cfg = load_autotrader_config()
 
     lines = [f"<b>📊 [일일 마감 결산] {mkt_lbl} · {mode_lbl} ({today})</b>"]
 
@@ -230,10 +270,11 @@ def format_daily_closing_report(market: str, snap: dict, res: dict, now_kst: dat
     lines.append(f"💰 <b>총 평가자산</b>: {tot_eval:,}원 (현금 {cash_krw:,}원 · {cash_pct:.1f}% / 주식 {stock_krw:,}원)")
     lines.append(f"📈 <b>보유 현황</b>: {h_cnt}종목 · 평가손익 {ev_pf:+,}원 ({ev_rt:+.2f}%) · 누적 MDD {mdd:+.2f}%")
 
-    # 3. 금일 체결 요약 (매수 / 익절 / 손절)
+    # 3. 금일 체결 요약 (매수 / 익절 / 손절 + 종목별 체결 상세)
     buys_cnt = sells_tp = sells_sl = sells_other = 0
+    trade_details: list[str] = []
     try:
-        for row in load_trade_logs():
+        for row in load_trade_logs(limit=120):
             if not str(row.get("timestamp", "")).startswith(today):
                 continue
             if "성공" not in str(row.get("status", "")):
@@ -243,19 +284,96 @@ def format_daily_closing_report(market: str, snap: dict, res: dict, now_kst: dat
                 continue
             act = str(row.get("action", "")).upper()
             rsn = str(row.get("reason", ""))
+            nm = str(row.get("name", row.get("code", "")))
+            qty = int(row.get("qty", 0) or 0)
+            px = str(row.get("price", ""))
             if act == "BUY":
                 buys_cnt += 1
-            elif act in ("SELL", "PARTIAL_TAKE_PROFIT", "TRAILING_STOP", "STOP_LOSS", "EMERGENCY_STOP_LOSS"):
+                if len(trade_details) < 8:
+                    trade_details.append(f"  • 🟢 매수: <b>{nm}</b> {qty}주 ({px})")
+            elif act in ("SELL", "PARTIAL_TAKE_PROFIT", "TRAILING_STOP", "STOP_LOSS", "EMERGENCY_STOP_LOSS", "TAKE_PROFIT"):
                 if "손절" in rsn or "STOP_LOSS" in act:
                     sells_sl += 1
-                elif "익절" in rsn or "트레일링" in rsn or act in ("PARTIAL_TAKE_PROFIT", "TRAILING_STOP"):
+                    tag = "🔴 손절"
+                elif "익절" in rsn or "트레일링" in rsn or act in ("PARTIAL_TAKE_PROFIT", "TRAILING_STOP", "TAKE_PROFIT"):
                     sells_tp += 1
+                    tag = "💰 익절"
                 else:
                     sells_other += 1
+                    tag = "🔴 매도"
+                if len(trade_details) < 8:
+                    short_r = rsn.replace("⚡ ", "")[:36]
+                    trade_details.append(f"  • {tag}: <b>{nm}</b> {qty}주 ({px}) — {short_r}")
     except Exception:
         pass
+
     tot_sells = sells_tp + sells_sl + sells_other
     lines.append(f"🧾 <b>금일 체결</b>: 매수 {buys_cnt}건 / 매도 {tot_sells}건 (익절 {sells_tp} · 손절 {sells_sl})")
+    if trade_details:
+        lines.extend(trade_details)
+
+    # 4. 매매 진행 / 무매매(대기) 사유 자동 분석 리포트
+    hwm = load_hwm_state()
+    act_rec = (hwm.get("_daily_activity") or {}).get(f"{today}:{mkt}") or {}
+    blocked_reasons = list(act_rec.get("blocked_reasons") or [])
+    if isinstance(res, dict) and res.get("blocked_reason"):
+        br0 = str(res["blocked_reason"]).split("(")[0].split("—")[0].strip()
+        if br0 and br0 not in blocked_reasons:
+            blocked_reasons.append(br0)
+
+    max_hold = int(cfg.get("max_holdings", 5))
+    tp_pct = float(cfg.get("take_profit_pct", 16.0))
+    sl_pct = float(cfg.get("stop_loss_pct", -8.0))
+    ts_act = float(cfg.get("trailing_activate_pct", 8.0))
+
+    reason_lines: list[str] = []
+    if buys_cnt == 0:
+        if cfg.get("kill_switch", False):
+            reason_lines.append("  • 신규 매수 없음: 🛑 긴급 킬스위치 ON 상태")
+        elif h_cnt >= max_hold:
+            reason_lines.append(f"  • 신규 매수 없음: 📦 보유 슬롯 만석 ({h_cnt}/{max_hold}종목 보유 중 · 기존 종목 청산 시 자동 매수 재개)")
+        elif blocked_reasons:
+            reason_lines.append(f"  • 신규 매수 없음: 🛡️ 안전장치 차단 ({', '.join(blocked_reasons[:3])})")
+        else:
+            t_blk = int(act_rec.get("timing_blocked", 0))
+            n_blk = int(act_rec.get("news_blocked", 0))
+            c_blk = int(act_rec.get("committee_blocked", 0))
+            if (t_blk + n_blk + c_blk) > 0:
+                reason_lines.append(
+                    f"  • 신규 매수 없음: 🔍 진입 필터 엄격 차단 (5분봉 타이밍 {t_blk}건 · 뉴스악재 {n_blk}건 · AI위원회 {c_blk}건)"
+                )
+            else:
+                min_g = cfg.get("min_grade", "A")
+                min_s = cfg.get("min_score", 75)
+                reason_lines.append(f"  • 신규 매수 없음: 🎯 AI {min_g}등급({min_s}점+) 기준 충족 종목 없음 (선별 관망)")
+
+    if tot_sells == 0:
+        if h_cnt == 0:
+            reason_lines.append("  • 매도 없음: 보유 중인 종목 없음")
+        else:
+            reason_lines.append(
+                f"  • 매도 없음: 보유 {h_cnt}종목 모두 트레일링(+{ts_act:.0f}%)·익절(+{tp_pct:.0f}%)·손절({sl_pct:.0f}%) 기준선 내 정상 보유 유지"
+            )
+
+    if reason_lines:
+        hdr = "📝 <b>금일 무매매 사유</b>:" if (buys_cnt == 0 and tot_sells == 0) else "📝 <b>금일 대기·보유 사유</b>:"
+        lines.append(hdr)
+        lines.extend(reason_lines)
+
+    # 5. 마감 기준 보유 종목 요약 (최대 5종목)
+    holdings_list = (res.get("holdings") if isinstance(res, dict) else None) or []
+    if holdings_list:
+        h_parts = []
+        for h in holdings_list[:6]:
+            nm = str(h.get("name", h.get("code", "")))
+            code = str(h.get("code", "")).strip().upper()
+            rt = float(h.get("profit_rate", 0.0))
+            pk = (hwm.get(code) or {}).get("peak_rt")
+            pk_txt = f" (고점 {float(pk):+.1f}%)" if pk is not None else ""
+            h_parts.append(f"  • {nm}: {rt:+.2f}%{pk_txt}")
+        lines.append("📦 <b>마감 보유 종목</b>:")
+        lines.extend(h_parts)
+
     return "\n".join(lines)
 
 
@@ -728,6 +846,9 @@ def main():
         print("실시간 알림 발송:", sent)
     elif has_blocked_only:
         print("🔇 동일 차단 사유 오늘 이미 알림 발송됨 — 중복 알림 생략")
+
+    # 장중 사이클 활동·필터·차단 사유 누적 기록 (장 마감 결산 리포트의 무매매 사유 분석용)
+    _record_daily_activity(market, res, now_kst)
 
     # 실전 모의투자 일별 누적 자산·수익률·MDD 영구 장부 자동 기록 (GitHub 동기화)
     snap = record_daily_equity_snapshot(market)

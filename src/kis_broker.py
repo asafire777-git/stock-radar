@@ -376,7 +376,10 @@ class KISVirtualBroker:
 
             holdings = []
             for row in data.get("output1") or []:
-                qty = int(float(row.get("hldg_qty", 0)))
+                hldg_qty = int(float(row.get("hldg_qty", 0)))
+                ord_psbl_raw = row.get("ord_psbl_qty")
+                ord_psbl_qty = int(float(ord_psbl_raw)) if ord_psbl_raw not in (None, "") else hldg_qty
+                qty = min(hldg_qty, ord_psbl_qty) if ord_psbl_qty >= 0 else hldg_qty
                 if qty <= 0:
                     continue
                 holdings.append({
