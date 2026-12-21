@@ -1183,6 +1183,46 @@ with st.sidebar:
             )
 
         # ----------------------------------------------------
+        # 사이드바 황금 배치: 트레이딩 추천 툴 · 고단가 모니터 제휴 박스
+        # ----------------------------------------------------
+        st.markdown("---")
+        _sb_bg = "#111827" if is_dark else "#F8FAFC"
+        _sb_bd = "#334155" if is_dark else "#CBD5E1"
+        _sb_tx = "#F1F5F9" if is_dark else "#0F172A"
+        _sb_sub = "#94A3B8" if is_dark else "#64748B"
+        _sb_item_bg = "#1E293B" if is_dark else "#FFFFFF"
+        st.html(
+            f"""
+            <div style="background:{_sb_bg}; border:1px solid {_sb_bd}; border-radius:12px; padding:12px; margin-bottom:4px;">
+                <div style="font-size:0.78rem; font-weight:900; color:#2563EB; letter-spacing:0.02em; margin-bottom:8px;">
+                    🛠️ 트레이딩 추천 툴 · 장비
+                </div>
+                <div style="display:flex; flex-direction:column; gap:6px;">
+                    <a href="https://kr.tradingview.com/?aff_id=1178133&aff_sub=nstock_sidebar" target="_blank" rel="noopener noreferrer"
+                       style="display:block; background:linear-gradient(135deg,#0F172A,#1E3A8A); color:#FFFFFF; text-decoration:none; padding:8px 10px; border-radius:8px; font-size:0.76rem; font-weight:800; line-height:1.35;">
+                        📈 TradingView 프로 차트 <span style="color:#34D399;">($15 할인) ↗</span>
+                    </a>
+                    <a href="https://bitl.bz/vqss8z" target="_blank" rel="noopener noreferrer"
+                       style="display:block; background:{_sb_item_bg}; border:1px solid {_sb_bd}; color:{_sb_tx}; text-decoration:none; padding:7px 10px; border-radius:8px; font-size:0.74rem; font-weight:700; line-height:1.35;">
+                        🖥️ 삼성 뷰피니티 32" 4K 차트모니터 ↗
+                    </a>
+                    <a href="https://bitl.bz/KK3DRb" target="_blank" rel="noopener noreferrer"
+                       style="display:block; background:{_sb_item_bg}; border:1px solid {_sb_bd}; color:{_sb_tx}; text-decoration:none; padding:7px 10px; border-radius:8px; font-size:0.74rem; font-weight:700; line-height:1.35;">
+                        🖥️ LG 34" 울트라와이드 차트모니터 ↗
+                    </a>
+                    <a href="https://deg.kr/37fd947" target="_blank" rel="noopener noreferrer"
+                       style="display:block; background:{_sb_item_bg}; border:1px solid {_sb_bd}; color:{_sb_tx}; text-decoration:none; padding:7px 10px; border-radius:8px; font-size:0.74rem; font-weight:700; line-height:1.35;">
+                        🎓 재무제표 무료 기초회계특강 ↗
+                    </a>
+                </div>
+                <div style="font-size:0.65rem; color:{_sb_sub}; margin-top:8px; line-height:1.4;">
+                    ※ 파트너 링크를 통해 가입·구매 시 수수료를 제공받습니다.
+                </div>
+            </div>
+            """
+        )
+
+        # ----------------------------------------------------
         # 사이드바 하단: 화면 테마 (낮/밤 모드)
         # ----------------------------------------------------
         st.markdown("---")
@@ -6536,7 +6576,59 @@ else:
     render_ai_picks_tab(candidates, preset_style, is_dark)
 
 # ====================================================
-# FOOTER: 법적 면책 고지, 개인정보처리방침, 이용약관 (Google AdSense 준수)
+# PARTNER CURATION: 레이더 앱 하단 고단가 트레이딩 툴·모니터·리소스 3x3 황금 섹션
+# ====================================================
+def render_radar_partner_curation(is_dark: bool):
+    _bg = "#0F172A" if is_dark else "#F8FAFC"
+    _card = "#1E293B" if is_dark else "#FFFFFF"
+    _bd = "#334155" if is_dark else "#E2E8F0"
+    _tx = "#F8FAFC" if is_dark else "#0F172A"
+    _sub = "#94A3B8" if is_dark else "#475569"
+    items = [
+        ("공식 파트너 · $15 할인", "#0F172A", "TradingView 실시간 프로 차트", "코스피·코스닥·나스닥 실시간 고해상도 캔들과 백테스트 지표 · 유료 플랜 $15 공식 할인 쿠폰.", "무료 시작 ($15 쿠폰) ↗", "https://kr.tradingview.com/?aff_id=1178133&aff_sub=nstock_radar_grid"),
+        ("트레이딩 4K · G마켓", "#2563EB", "삼성 뷰피니티 S7 32인치 4K 모니터", "4분할 멀티 차트·호가창·재무제표를 선명하게 확인하는 트레이딩 표준 32인치 4K 모니터.", "상세 보기 ↗", "https://bitl.bz/vqss8z"),
+        ("스마트 4K · SSG", "#1D4ED8", "삼성 스마트모니터 M7 32인치 4K", "PC 연결은 물론 단독 앱 실행까지 지원하는 32인치 4K UHD 베스트셀러 스마트 모니터.", "상세 보기 ↗", "https://bitl.bz/aqh7Ze"),
+        ("21:9 차트전용 · Hmall", "#059669", "LG 34U511A 34인치 울트라와이드", "21:9 와이드 화면에 HTS와 N-Stock AI 레이더를 나란히 띄우는 멀티태스킹 필수 모니터.", "상세 보기 ↗", "https://bitl.bz/KK3DRb"),
+        ("USB-PD 4K · Hmall", "#0891B2", "LG 27U731SAW 27인치 4K 스마트", "USB-PD 케이블 하나로 노트북 충전과 4K 차트 확장을 동시에 해결하는 직장인 데스크 추천.", "상세 보기 ↗", "https://bitl.bz/DQste2"),
+        ("IPS 4K · 롯데홈쇼핑", "#7C3AED", "LG 32U731SAW 32인치 4K IPS", "넓은 시야각의 32인치 IPS 4K 패널로 장중 멀티 차트 모니터링에 최적화된 프리미엄 모델.", "상세 보기 ↗", "https://bitl.bz/DagraB"),
+        ("금융·회계 무료특강", "#E11D48", "신용분석사·재무제표 무료 회계특강", "종목 재무제표와 기업 신용 분석 기본기를 무료로 다질 수 있는 기초 회계 특강 안내.", "무료 특강 보기 ↗", "https://deg.kr/37fd947"),
+        ("직장인 실전 · SSG", "#D97706", "직장인의 주식투자는 달라야 한다", "본업과 병행하며 리스크를 통제하는 직장인 실전 종목 선별 필독서 (교보문고·SSG).", "도서 보기 ↗", "https://bitl.bz/wyL1ab"),
+        ("미국주식 · GS SHOP", "#4F46E5", "미국 주식이 답이다 2026", "나스닥·NYSE 성장주 실적 분석과 거시 지표 기반 2026 미국주식 입문·실전서.", "도서 보기 ↗", "https://bitl.bz/jhwbLv"),
+    ]
+    cards_html = []
+    for tag, color, title, desc, cta, url in items:
+        cards_html.append(
+            f"""<a href="{url}" target="_blank" rel="noopener noreferrer"
+                style="display:flex; flex-direction:column; justify-content:space-between; background:{_card}; border:1px solid {_bd}; border-radius:12px; padding:14px 16px; text-decoration:none; color:{_tx}; transition:transform .15s ease;">
+                <div>
+                    <span style="display:inline-block; background:{color}; color:#FFFFFF; font-size:0.68rem; font-weight:800; padding:3px 8px; border-radius:999px; margin-bottom:8px;">{tag}</span>
+                    <div style="font-size:0.9rem; font-weight:800; color:{_tx}; line-height:1.35; margin-bottom:6px;">{title}</div>
+                    <div style="font-size:0.78rem; color:{_sub}; line-height:1.45;">{desc}</div>
+                </div>
+                <div style="margin-top:10px; font-size:0.78rem; font-weight:800; color:#2563EB;">{cta}</div>
+            </a>"""
+        )
+    st.html(
+        f"""
+        <div style="margin:26px 0 12px; background:{_bg}; border:1px solid {_bd}; border-radius:16px; padding:20px 22px;">
+            <div style="font-size:0.72rem; font-weight:900; color:#2563EB; letter-spacing:0.05em; margin-bottom:4px;">QUANT PARTNER CURATION · 투자자 추천 장비 & 리소스</div>
+            <div style="font-size:1.08rem; font-weight:900; color:{_tx}; margin-bottom:14px;">📈 N-Stock 투자자를 위한 실시간 차트 툴 · 트레이딩 모니터 · 학습 리소스</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:12px;">
+                {''.join(cards_html)}
+            </div>
+            <div style="font-size:0.72rem; color:{_sub}; margin-top:12px; line-height:1.45;">
+                ※ 본 게시글의 링크를 통해 가입·구매 시 수수료를 제공받습니다. (TradingView 공식 파트너 · 애드픽 제휴 마케팅 활동의 일환으로 소정의 수수료가 지급될 수 있으며, 모든 투자 판단의 책임은 본인에게 있습니다.)
+            </div>
+        </div>
+        """
+    )
+
+
+if not (is_admin_active and "마스터 관리자" in selected_menu):
+    render_radar_partner_curation(is_dark=is_dark)
+
+# ====================================================
+# FOOTER: 법적 면책 고지, 개인정보처리방침, 이용약관
 # ====================================================
 render_footer_legal_bar(is_dark=is_dark, key_prefix="app_")
 
