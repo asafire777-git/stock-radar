@@ -1450,5 +1450,17 @@
     "status": "성공",
     "order_no": "0007932800",
     "timestamp": "2026-12-18 10:01:34"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "098070",
+    "name": "한텍",
+    "qty": 18,
+    "price": 17500,
+    "reason": "AI S등급(90점) · 상승확률 90.4%",
+    "status": "성공",
+    "order_no": "0003852000",
+    "timestamp": "2026-12-22 09:11:47"
   }
 ]
