@@ -1510,5 +1510,17 @@
     "status": "성공",
     "order_no": "0005685000",
     "timestamp": "2026-12-22 09:32:00"
+  },
+  {
+    "mode": "WS_LIVE_KR",
+    "action": "PARTIAL_TAKE_PROFIT",
+    "code": "109740",
+    "name": "디에스케이",
+    "qty": 13,
+    "price": "3,500원",
+    "reason": "⚡ 0.1초 1차 50% 분할익절 (+16.05% ≥ +16.0%)",
+    "status": "성공",
+    "order_no": "0005916100",
+    "timestamp": "2026-12-22 09:35:33"
   }
 ]
