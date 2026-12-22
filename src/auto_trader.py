@@ -54,9 +54,12 @@ DEFAULT_AUTOTRADER_CONFIG = {
 }
 
 
+_HWM_LOCAL_FRESH = False
+
+
 def load_hwm_state() -> dict:
-    """보유 종목별 최고 수익률(High-Water Mark) 및 2회 연속 손절 카운트 로드 (클라우드 영구 동기화 지원)"""
-    if os.environ.get("GITHUB_ACTIONS") == "true":
+    """보유 종목별 최고 수익률(High-Water Mark) 및 2회 연속 손절 카운트 로드 (클라우드 영구 동기화 · 프로세스 내 중복 덮어쓰기 방지)"""
+    if os.environ.get("GITHUB_ACTIONS") == "true" and not _HWM_LOCAL_FRESH:
         try:
             from src.state_sync import load_cloud_json
             cloud = load_cloud_json("data/autotrader_hwm.json")
@@ -76,10 +79,12 @@ def load_hwm_state() -> dict:
 
 
 def save_hwm_state(state: dict):
+    global _HWM_LOCAL_FRESH
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
         with open(HWM_FILE, "w", encoding="utf-8") as f:
             json.dump(state, f, ensure_ascii=False, indent=2)
+        _HWM_LOCAL_FRESH = True
     except Exception:
         pass
     if os.environ.get("GITHUB_ACTIONS") == "true":

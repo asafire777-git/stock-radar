@@ -891,14 +891,27 @@ def main():
     if res.get("error"):
         print("오류:", res["error"])
 
-    has_trade_event = bool(res.get("buys") or res.get("sells") or res.get("chased") or res.get("news_blocked"))
-    has_blocked_only = bool(res.get("blocked_reason")) and not has_trade_event
-    if has_trade_event or (has_blocked_only and _should_send_blocked_only_alert(market, res["blocked_reason"], now_kst)):
-        msg = format_alert_message(market, res)
+    # 뉴스 VETO 차단 종목은 종목당 1일 1회만 알림 (동일 관리종목 10분마다 반복 스팸 차단)
+    fresh_news_blocked = []
+    for nb in (res.get("news_blocked") or []):
+        nb_code = str(nb.get("code", "")).strip().upper()
+        if nb_code and _should_send_blocked_only_alert(market, f"NEWS_VETO:{nb_code}", now_kst):
+            fresh_news_blocked.append(nb)
+
+    has_trade_event = bool(res.get("buys") or res.get("sells") or res.get("chased"))
+    has_fresh_news = bool(fresh_news_blocked)
+    has_fresh_block = bool(res.get("blocked_reason")) and _should_send_blocked_only_alert(market, res["blocked_reason"], now_kst)
+
+    if has_trade_event or has_fresh_news or has_fresh_block:
+        alert_res = dict(res)
+        alert_res["news_blocked"] = fresh_news_blocked
+        if not has_fresh_block and not has_trade_event:
+            alert_res["blocked_reason"] = ""
+        msg = format_alert_message(market, alert_res)
         sent = send_telegram_alert(msg)
         print("실시간 알림 발송:", sent)
-    elif has_blocked_only:
-        print("🔇 동일 차단 사유 오늘 이미 알림 발송됨 — 중복 알림 생략")
+    elif res.get("blocked_reason") or res.get("news_blocked"):
+        print("🔇 동일 차단/뉴스 VETO 사유 오늘 이미 알림 발송됨 — 중복 알림 생략")
 
     # 장중 사이클 활동·필터·차단 사유 누적 기록 (장 마감 결산 리포트의 무매매 사유 분석용)
     _record_daily_activity(market, res, now_kst)
