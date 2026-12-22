@@ -150,10 +150,27 @@ def format_alert_message(market: str, res: dict) -> str:
     for ch in res.get("chased", []):
         lines.append(f"⚡ <b>미체결 자동 추격</b>: {ch.get('name')}({ch.get('code')}) {ch.get('qty')}주 → ${ch.get('new_price', 0):.2f} ({ch.get('status')})")
     for s in res.get("sells", []):
-        lines.append(f"🔴 <b>매도</b>: {s['name']}({s['code']}) {s['qty']}주 — {s['reason']}")
+        s_qty = int(s.get("qty", 0) or 0)
+        s_px = float(s.get("cur_price") or s.get("price") or 0)
+        if s_px > 0 and s_qty > 0:
+            if market == "US":
+                px_txt = f" @ ${s_px:,.2f} (총 ${s_px * s_qty:,.2f})"
+            else:
+                px_txt = f" @ {int(round(s_px)):,}원 (총 {int(round(s_px * s_qty)):,}원)"
+        else:
+            px_txt = ""
+        lines.append(f"🔴 <b>매도</b>: {s['name']}({s['code']}) {s_qty}주{px_txt} — {s['reason']}")
     for b in res.get("buys", []):
+        b_qty = int(b.get("qty", 0) or 0)
+        if market == "US":
+            b_px = float(b.get("price_usd") or b.get("limit_price_usd") or 0)
+            px_txt = f" @ ${b_px:,.2f} (총 ${b_px * b_qty:,.2f})" if (b_px > 0 and b_qty > 0) else ""
+        else:
+            b_px = float(b.get("price") or 0)
+            b_tot = int(b.get("est_amt") or round(b_px * b_qty))
+            px_txt = f" @ {int(round(b_px)):,}원 (총 {b_tot:,}원)" if (b_px > 0 and b_qty > 0) else ""
         lines.append(
-            f"🟢 <b>매수</b>: {b['name']}({b['code']}) {b['qty']}주 | "
+            f"🟢 <b>매수</b>: {b['name']}({b['code']}) {b_qty}주{px_txt} | "
             f"{b.get('committee_badge', '')} | {b.get('sizing_note', '')}"
         )
     for nb in res.get("news_blocked", []):
@@ -287,11 +304,23 @@ def format_daily_closing_report(market: str, snap: dict, res: dict, now_kst: dat
             rsn = str(row.get("reason", ""))
             nm = str(row.get("name", row.get("code", "")))
             qty = int(row.get("qty", 0) or 0)
-            px = str(row.get("price", ""))
+            px_raw = str(row.get("price", "")).strip()
+            px_num_str = px_raw.replace(",", "").replace("원", "").replace("$", "").strip()
+            try:
+                px_val = float(px_num_str)
+            except Exception:
+                px_val = 0.0
+            if px_val > 0 and qty > 0:
+                if row_is_us:
+                    amt_s = f"@ ${px_val:,.2f} (총 ${px_val * qty:,.2f})"
+                else:
+                    amt_s = f"@ {int(round(px_val)):,}원 (총 {int(round(px_val * qty)):,}원)"
+            else:
+                amt_s = f"({px_raw})" if px_raw else ""
             if act == "BUY":
                 buys_cnt += 1
                 if len(trade_details) < 8:
-                    trade_details.append(f"  • 🟢 매수: <b>{nm}</b> {qty}주 ({px})")
+                    trade_details.append(f"  • 🟢 매수: <b>{nm}</b> {qty}주 {amt_s}")
             elif act in ("SELL", "PARTIAL_TAKE_PROFIT", "TRAILING_STOP", "STOP_LOSS", "EMERGENCY_STOP_LOSS", "TAKE_PROFIT"):
                 if "손절" in rsn or "STOP_LOSS" in act:
                     sells_sl += 1
@@ -304,7 +333,7 @@ def format_daily_closing_report(market: str, snap: dict, res: dict, now_kst: dat
                     tag = "🔴 매도"
                 if len(trade_details) < 8:
                     short_r = rsn.replace("⚡ ", "")[:36]
-                    trade_details.append(f"  • {tag}: <b>{nm}</b> {qty}주 ({px}) — {short_r}")
+                    trade_details.append(f"  • {tag}: <b>{nm}</b> {qty}주 {amt_s} — {short_r}")
     except Exception:
         pass
 

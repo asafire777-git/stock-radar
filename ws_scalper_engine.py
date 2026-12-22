@@ -674,13 +674,24 @@ class KISWebSocketScalper:
             elif ok and code in self.holdings_map:
                 self.holdings_map[code]["qty"] = max(0, self.holdings_map[code]["qty"] - qty)
             save_hwm_state(self.evaluator.hwm_state)
+            if ok and sig["action"] == "PARTIAL_TAKE_PROFIT":
+                try:
+                    from src.state_sync import save_cloud_json
+                    save_cloud_json("data/autotrader_hwm.json", self.evaluator.hwm_state, f"chore(hwm): sync partial TP {code} [skip ci]")
+                except Exception:
+                    pass
 
             mode_tag = "🔴 실전 LIVE" if get_trading_mode() == "LIVE" else "🛡️ 모의 VTS"
             mkt_lbl = "🇺🇸 미국" if market == "US" else "🇰🇷 국내"
+            tot_val = price * qty
+            if market == "US":
+                amt_txt = f"{qty}주 × ${price:,.2f} (총 ${tot_val:,.2f})"
+            else:
+                amt_txt = f"{qty}주 × {int(round(price)):,}원 (총 {int(round(tot_val)):,}원)"
             send_telegram_alert(
                 f"🔴 <b>[매도 · 0.1초 청산] {mkt_lbl} · {mode_tag}</b>\n"
                 f"• 종목: <b>{name} ({code})</b>\n"
-                f"• 수량/가격: {qty}주 / {'$' + f'{price:.2f}' if market == 'US' else f'{int(price):,}원'}\n"
+                f"• 수량/금액: {amt_txt}\n"
                 f"• 사유: {reason}\n"
                 f"• 결과: {status_txt} (주문번호: {ord_no})"
             )
