@@ -37,23 +37,11 @@
   },
   "_daily_activity": {
     "2026-12-22:KR": {
-      "cycles": 4,
+      "cycles": 5,
       "blocked_reasons": [],
       "timing_blocked": 0,
-      "news_blocked": 3,
+      "news_blocked": 4,
       "committee_blocked": 0
     }
-  },
-  "098070": {
-    "peak_rt": 0.62,
-    "avg_price": 17500.0,
-    "partial_done": false,
-    "sl_strikes": 0
-  },
-  "387690": {
-    "peak_rt": -1.6,
-    "avg_price": 11190.0,
-    "partial_done": false,
-    "sl_strikes": 0
   }
 }
