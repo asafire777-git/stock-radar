@@ -2,7 +2,7 @@
   "kill_switch": false,
   "budget_per_stock": 1000000,
   "budget_per_us_stock_usd": 500,
-  "max_holdings": 5,
+  "max_holdings": 10,
   "min_grade": "A",
   "min_score": 75,
   "min_upside_prob": 70.0,
