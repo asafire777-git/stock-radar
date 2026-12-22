@@ -46,5 +46,17 @@
       "news_blocked": 6,
       "committee_blocked": 0
     }
+  },
+  "098070": {
+    "peak_rt": 1.14,
+    "avg_price": 17500.0,
+    "partial_done": false,
+    "sl_strikes": 0
+  },
+  "387690": {
+    "peak_rt": -1.25,
+    "avg_price": 11190.0,
+    "partial_done": false,
+    "sl_strikes": 0
   }
 }
