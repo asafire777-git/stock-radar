@@ -1,7 +1,6 @@
 {
   "_alert_dedup": {
-    "2026-12-22:US:OPENCHAT_MORNING_US_BRIEFING": "08:21:24",
-    "2026-12-22:KR:국내 지수 실시간 급락 브레이크 발동": "10:01:27"
+    "2026-12-22:US:OPENCHAT_MORNING_US_BRIEFING": "08:21:24"
   },
   "_daily_loss_latch": {
     "2026-12-11:US": "일일 손실 한도(-3.0%) 도달 — 금일 장 마감까지 신규 매수 영구 잠금"
@@ -38,8 +37,10 @@
   },
   "_daily_activity": {
     "2026-12-22:KR": {
-      "cycles": 5,
-      "blocked_reasons": [],
+      "cycles": 6,
+      "blocked_reasons": [
+        "국내 지수 실시간 급락 브레이크 발동"
+      ],
       "timing_blocked": 0,
       "news_blocked": 4,
       "committee_blocked": 0
