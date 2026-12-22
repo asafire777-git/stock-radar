@@ -192,11 +192,12 @@ def _should_send_blocked_only_alert(market: str, blocked_reason: str, now_kst: d
 
 
 def _is_closing_report_window(market: str, now_kst: datetime) -> bool:
-    """장 마감 결산 리포트 발송 시간대 판별 (국내 15:08~15:25 / 미국 05:38~05:55 KST)"""
+    """장 마감 확정 결산 리포트 발송 시간대 판별 (국내 15:30~15:45 최종 종가 확정 후 / 미국 05:38~05:55 KST)"""
+    wd = now_kst.weekday()
     hm = now_kst.hour * 100 + now_kst.minute
     if str(market).upper() == "US":
         return 538 <= hm <= 555
-    return 1508 <= hm <= 1525
+    return wd <= 4 and 1530 <= hm <= 1545
 
 
 def _record_daily_activity(market: str, res: dict, now_kst: datetime) -> dict:
@@ -798,6 +799,27 @@ def main():
         brief_msg = format_openchat_closing_briefing(now_kst)
         b_sent = send_telegram_alert(brief_msg)
         print("📋 오픈채팅 복붙용 장마감 시황 발송:", b_sent)
+
+    # 2-1) 평일 15:30~15:45 KST (15:30 최종 종가 확정 직후): 국내 계좌 최종 영구 장부 갱신 + 일일 마감 결산 리포트 1일 1회 발송
+    if _is_closing_report_window("KR", now_kst) and _should_send_blocked_only_alert("KR", "DAILY_CLOSING_REPORT", now_kst):
+        snap_close = record_daily_equity_snapshot("KR")
+        if snap_close:
+            print(
+                f"📒 [15:30 최종 종가] 일별 영구 장부 확정: {snap_close['date']} [KR] "
+                f"총평가 {snap_close['total_eval_krw']:,}원 | 수익률 {snap_close['eval_profit_rate']:+.2f}% | MDD {snap_close['mdd_pct']:+.2f}%"
+            )
+            close_holdings = []
+            try:
+                from src.kis_broker import KISVirtualBroker
+                bal_c = KISVirtualBroker().get_account_balance()
+                if bal_c.get("ok"):
+                    close_holdings = bal_c.get("holdings") or []
+            except Exception:
+                pass
+            res_close = {"holdings": close_holdings, "kr_indices": fetch_kr_intraday_indices()}
+            close_msg = format_daily_closing_report("KR", snap_close, res_close, now_kst)
+            c_sent = send_telegram_alert(close_msg)
+            print("📊 [15:30 최종 종가] 일일 마감 결산 리포트 발송:", c_sent)
 
     # 3) 일요일 19:40~20:15 KST: 오픈채팅 복붙용 주간 칼럼·제휴 리소스 브리핑 주 1회 자동 발송
     if _is_weekly_column_briefing_window(now_kst) and _should_send_blocked_only_alert("KR", "OPENCHAT_WEEKLY_BRIEFING", now_kst):
