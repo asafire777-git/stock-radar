@@ -1498,5 +1498,17 @@
     "status": "성공",
     "order_no": "0005682200",
     "timestamp": "2026-12-22 09:31:57"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "387690",
+    "name": "레메디",
+    "qty": 28,
+    "price": 11380,
+    "reason": "AI S등급(94점) · 상승확률 92.4%",
+    "status": "성공",
+    "order_no": "0005685000",
+    "timestamp": "2026-12-22 09:32:00"
   }
 ]
