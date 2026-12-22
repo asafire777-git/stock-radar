@@ -34,5 +34,14 @@
     "avg_price": 1667.0,
     "partial_done": false,
     "sl_strikes": 0
+  },
+  "_daily_activity": {
+    "2026-12-22:KR": {
+      "cycles": 1,
+      "blocked_reasons": [],
+      "timing_blocked": 0,
+      "news_blocked": 0,
+      "committee_blocked": 0
+    }
   }
 }
