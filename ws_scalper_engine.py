@@ -412,6 +412,7 @@ class ScalperRiskEvaluator:
                 "market": holding.get("market", "KR"),
                 "exchange": holding.get("exchange", "NASD"),
                 "qty": qty,
+                "avg_price": avg_price,
                 "sell_price": live_price,
                 "profit_rt": profit_rt,
                 "action": "EMERGENCY_STOP_LOSS",
@@ -431,6 +432,7 @@ class ScalperRiskEvaluator:
                     "market": holding.get("market", "KR"),
                     "exchange": holding.get("exchange", "NASD"),
                     "qty": qty,
+                    "avg_price": avg_price,
                     "sell_price": live_price,
                     "profit_rt": profit_rt,
                     "action": "STOP_LOSS",
@@ -448,6 +450,7 @@ class ScalperRiskEvaluator:
                 "market": holding.get("market", "KR"),
                 "exchange": holding.get("exchange", "NASD"),
                 "qty": qty,
+                "avg_price": avg_price,
                 "sell_price": live_price,
                 "profit_rt": profit_rt,
                 "action": "TRAILING_STOP",
@@ -466,6 +469,7 @@ class ScalperRiskEvaluator:
                     "market": holding.get("market", "KR"),
                     "exchange": holding.get("exchange", "NASD"),
                     "qty": sell_qty,
+                    "avg_price": avg_price,
                     "sell_price": live_price,
                     "profit_rt": profit_rt,
                     "action": "PARTIAL_TAKE_PROFIT",
@@ -479,6 +483,7 @@ class ScalperRiskEvaluator:
                     "market": holding.get("market", "KR"),
                     "exchange": holding.get("exchange", "NASD"),
                     "qty": qty,
+                    "avg_price": avg_price,
                     "sell_price": live_price,
                     "profit_rt": profit_rt,
                     "action": "TAKE_PROFIT",
@@ -683,14 +688,27 @@ class KISWebSocketScalper:
 
             mode_tag = "🔴 실전 LIVE" if get_trading_mode() == "LIVE" else "🛡️ 모의 VTS"
             mkt_lbl = "🇺🇸 미국" if market == "US" else "🇰🇷 국내"
+            avg_px = float(sig.get("avg_price") or (self.holdings_map.get(code) or {}).get("avg_price") or 0.0)
+            pnl_rt = float(sig.get("profit_rt", 0.0))
             tot_val = price * qty
             if market == "US":
                 amt_txt = f"{qty}주 × ${price:,.2f} (총 ${tot_val:,.2f})"
+                if avg_px > 0:
+                    pnl_val = (price - avg_px) * qty
+                    price_cmp_line = f"• 매입가 → 매도가: ${avg_px:,.2f} → ${price:,.2f} ({pnl_rt:+.2f}% / 손익 ${pnl_val:+,.2f})\n"
+                else:
+                    price_cmp_line = ""
             else:
                 amt_txt = f"{qty}주 × {int(round(price)):,}원 (총 {int(round(tot_val)):,}원)"
+                if avg_px > 0:
+                    pnl_val = int(round((price - avg_px) * qty))
+                    price_cmp_line = f"• 매입가 → 매도가: {int(round(avg_px)):,}원 → {int(round(price)):,}원 ({pnl_rt:+.2f}% / 손익 {pnl_val:+,}원)\n"
+                else:
+                    price_cmp_line = ""
             send_telegram_alert(
                 f"🔴 <b>[매도 · 0.1초 청산] {mkt_lbl} · {mode_tag}</b>\n"
                 f"• 종목: <b>{name} ({code})</b>\n"
+                f"{price_cmp_line}"
                 f"• 수량/금액: {amt_txt}\n"
                 f"• 사유: {reason}\n"
                 f"• 결과: {status_txt} (주문번호: {ord_no})"

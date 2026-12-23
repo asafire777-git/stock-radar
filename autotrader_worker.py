@@ -152,11 +152,14 @@ def format_alert_message(market: str, res: dict) -> str:
     for s in res.get("sells", []):
         s_qty = int(s.get("qty", 0) or 0)
         s_px = float(s.get("cur_price") or s.get("price") or 0)
+        s_avg = float(s.get("avg_price") or 0)
         if s_px > 0 and s_qty > 0:
             if market == "US":
-                px_txt = f" @ ${s_px:,.2f} (총 ${s_px * s_qty:,.2f})"
+                avg_part = f" | 매입가 ${s_avg:,.2f} · 손익 ${(s_px - s_avg) * s_qty:+,.2f}" if s_avg > 0 else ""
+                px_txt = f" @ ${s_px:,.2f} (총 ${s_px * s_qty:,.2f}{avg_part})"
             else:
-                px_txt = f" @ {int(round(s_px)):,}원 (총 {int(round(s_px * s_qty)):,}원)"
+                avg_part = f" | 매입가 {int(round(s_avg)):,}원 · 손익 {int(round((s_px - s_avg) * s_qty)):+,}원" if s_avg > 0 else ""
+                px_txt = f" @ {int(round(s_px)):,}원 (총 {int(round(s_px * s_qty)):,}원{avg_part})"
         else:
             px_txt = ""
         lines.append(f"🔴 <b>매도</b>: {s['name']}({s['code']}) {s_qty}주{px_txt} — {s['reason']}")
