@@ -32,7 +32,7 @@
   },
   "_daily_activity": {
     "2026-12-23:KR": {
-      "cycles": 1,
+      "cycles": 2,
       "blocked_reasons": [
         "일일 손실 한도"
       ],
