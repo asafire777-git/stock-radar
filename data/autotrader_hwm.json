@@ -30,11 +30,9 @@
     "sl_strikes": 0
   },
   "_daily_activity": {
-    "2026-12-23:KR": {
-      "cycles": 37,
-      "blocked_reasons": [
-        "일일 손실 한도"
-      ],
+    "2026-12-24:KR": {
+      "cycles": 1,
+      "blocked_reasons": [],
       "timing_blocked": 0,
       "news_blocked": 0,
       "committee_blocked": 0
