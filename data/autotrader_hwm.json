@@ -32,8 +32,10 @@
   },
   "_daily_activity": {
     "2026-12-24:KR": {
-      "cycles": 2,
-      "blocked_reasons": [],
+      "cycles": 3,
+      "blocked_reasons": [
+        "🔴 LIVE 안전장치: 1일 최대 신규매수 한도"
+      ],
       "timing_blocked": 0,
       "news_blocked": 0,
       "committee_blocked": 0
