@@ -1582,5 +1582,17 @@
     "status": "성공",
     "order_no": "0003402500",
     "timestamp": "2026-12-24 09:11:49"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "004590",
+    "name": "한국가구",
+    "qty": 73,
+    "price": 5430,
+    "reason": "AI S등급(90점) · 상승확률 90.4%",
+    "status": "성공",
+    "order_no": "0004228900",
+    "timestamp": "2026-12-24 09:21:43"
   }
 ]
