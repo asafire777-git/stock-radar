@@ -1,11 +1,6 @@
 {
   "_alert_dedup": {
-    "2026-12-24:US:OPENCHAT_MORNING_US_BRIEFING": "08:21:20",
-    "2026-12-24:KR:🔴 LIVE 안전장치: 1일 최대 신규매수 한도": "09:31:27",
-    "2026-12-24:KR:NEWS_VETO:021820": "13:41:21",
-    "2026-12-24:KR:NEWS_VETO:403490": "14:21:29",
-    "2026-12-24:KR:OPENCHAT_CLOSING_BRIEFING": "15:31:30",
-    "2026-12-24:KR:DAILY_CLOSING_REPORT": "15:31:30"
+    "2026-12-25:US:OPENCHAT_MORNING_US_BRIEFING": "08:21:22"
   },
   "_daily_loss_latch": {
     "2026-12-23:KR": "일일 손실 한도(-3.0%) 도달 — 금일 장 마감까지 신규 매수 영구 잠금"
