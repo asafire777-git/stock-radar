@@ -1570,5 +1570,17 @@
     "status": "성공",
     "order_no": "0003588400",
     "timestamp": "2026-12-23 09:15:30"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "038870",
+    "name": "에코심플렉스",
+    "qty": 160,
+    "price": 2020,
+    "reason": "AI S등급(90점) · 상승확률 90.4%",
+    "status": "성공",
+    "order_no": "0003402500",
+    "timestamp": "2026-12-24 09:11:49"
   }
 ]
