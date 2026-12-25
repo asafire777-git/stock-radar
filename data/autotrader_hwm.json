@@ -1,6 +1,7 @@
 {
   "_alert_dedup": {
-    "2026-12-25:US:OPENCHAT_MORNING_US_BRIEFING": "08:21:22"
+    "2026-12-25:US:OPENCHAT_MORNING_US_BRIEFING": "08:21:22",
+    "2026-12-25:KR:NEWS_VETO:021820": "09:11:18"
   },
   "_daily_loss_latch": {
     "2026-12-23:KR": "일일 손실 한도(-3.0%) 도달 — 금일 장 마감까지 신규 매수 영구 잠금"
