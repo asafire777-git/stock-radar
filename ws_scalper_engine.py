@@ -252,14 +252,15 @@ def get_kis_ws_approval_key(app_key: str, app_secret: str, base_url: Optional[st
 def get_active_market_window(now_kst: Optional[datetime] = None) -> Tuple[bool, bool]:
     """
     현재 KST 시각이 국내장/미국장 실시간 감시 시간대인지 반환: (kr_open, us_open)
-    - 국내장: 월~금 08:55 ~ 15:35 KST
+    - 국내장: 개장 평일(주말·공휴일·연말 휴장일 제외) 08:55 ~ 15:35 KST
     - 미국장: 월 22:25 ~ 토 06:05 KST (서머타임 22:30~05:00 & 겨울 23:30~06:00 모두 커버)
     """
+    from src.krx_holidays import is_krx_holiday
     now = now_kst or datetime.now(KST)
     wd = now.weekday()  # 0=Mon .. 5=Sat, 6=Sun
     hhmm = now.hour * 100 + now.minute
 
-    kr_open = (0 <= wd <= 4) and (855 <= hhmm <= 1535)
+    kr_open = (0 <= wd <= 4) and (not is_krx_holiday(now)) and (855 <= hhmm <= 1535)
     us_evening = (0 <= wd <= 4) and (hhmm >= 2225)
     us_morning = (1 <= wd <= 5) and (hhmm <= 605)
     us_open = us_evening or us_morning
@@ -743,17 +744,19 @@ class KISWebSocketScalper:
         _backoff_sec = 5
         while True:
             try:
+                cfg = load_autotrader_config()
                 kr_open, us_open = get_active_market_window()
+                if get_trading_mode() == "LIVE" and bool(cfg.get("live_kr_only", True)):
+                    us_open = False
                 if not (kr_open or us_open or self.force_open):
-                    _write_heartbeat("standby_offhours", [], self._tick_count, "정규장 외 절전 대기")
+                    _write_heartbeat("standby_offhours", [], self._tick_count, "정규장 외·휴장일 절전 대기")
                     if time.time() - _last_offhours_log >= 3600:
-                        _log("🌙 현재 정규장 외 시간입니다. 장 개장 시 자동 연결됩니다 (절전 대기 중).")
+                        _log("🌙 현재 정규장 외/휴장일입니다. 다음 개장 시 자동 연결됩니다 (절전 대기 중).")
                         _last_offhours_log = time.time()
                     await asyncio.sleep(60)
                     continue
                 _last_offhours_log = 0.0
 
-                cfg = load_autotrader_config()
                 if cfg.get("kill_switch", False):
                     _write_heartbeat("paused_kill_switch", [], self._tick_count, "긴급 킬스위치 ON")
                     _log("🛑 긴급 킬스위치 ON 상태 — 30초 대기 중...")

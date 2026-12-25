@@ -35,6 +35,8 @@ from src.auto_trader import (
     send_telegram_alert,
 )
 
+from src.krx_holidays import get_krx_holiday_name, is_krx_holiday
+
 KST = timezone(timedelta(hours=9))
 
 
@@ -43,8 +45,8 @@ def detect_active_market(now_kst: datetime) -> str | None:
     wd = now_kst.weekday()  # 0=월 ... 6=일
     hm = now_kst.hour * 100 + now_kst.minute
 
-    # 🇰🇷 한국 정규장: 월~금 09:05 ~ 15:20
-    if wd <= 4 and 905 <= hm <= 1520:
+    # 🇰🇷 한국 정규장: 개장 평일(주말·공휴일·연말 휴장일 제외) 09:05 ~ 15:20
+    if wd <= 4 and (not is_krx_holiday(now_kst)) and 905 <= hm <= 1520:
         return "KR"
     # 🇺🇸 미국 정규장: 월~금 23:35 ~ 23:59 또는 화~토 00:00 ~ 05:50
     if (wd <= 4 and hm >= 2335) or (1 <= wd <= 5 and hm <= 550):
@@ -212,12 +214,12 @@ def _should_send_blocked_only_alert(market: str, blocked_reason: str, now_kst: d
 
 
 def _is_closing_report_window(market: str, now_kst: datetime) -> bool:
-    """장 마감 확정 결산 리포트 발송 시간대 판별 (국내 15:30~15:45 최종 종가 확정 후 / 미국 05:38~05:55 KST)"""
+    """장 마감 확정 결산 리포트 발송 시간대 판별 (국내 개장 평일 15:30~15:45 최종 종가 확정 후 / 미국 05:38~05:55 KST)"""
     wd = now_kst.weekday()
     hm = now_kst.hour * 100 + now_kst.minute
     if str(market).upper() == "US":
         return 538 <= hm <= 555
-    return wd <= 4 and 1530 <= hm <= 1545
+    return wd <= 4 and (not is_krx_holiday(now_kst)) and 1530 <= hm <= 1545
 
 
 def _record_daily_activity(market: str, res: dict, now_kst: datetime) -> dict:
@@ -411,17 +413,17 @@ def format_daily_closing_report(market: str, snap: dict, res: dict, now_kst: dat
 
 
 def _is_openchat_briefing_window(now_kst: datetime) -> bool:
-    """평일 국내 장마감 직후(15:25~15:45 KST) 카카오 오픈채팅 복붙용 공개 시황 발송 창"""
+    """평일 개장일 국내 장마감 직후(15:25~15:45 KST) 카카오 오픈채팅 복붙용 공개 시황 발송 창"""
     wd = now_kst.weekday()
     hm = now_kst.hour * 100 + now_kst.minute
-    return wd <= 4 and 1525 <= hm <= 1545
+    return wd <= 4 and (not is_krx_holiday(now_kst)) and 1525 <= hm <= 1545
 
 
 def _is_morning_us_briefing_window(now_kst: datetime) -> bool:
-    """평일 장전(08:10~08:40 KST) 간밤 미국증시 오픈채팅 복붙용 브리핑 발송 창"""
+    """평일 개장일 장전(08:10~08:40 KST) 간밤 미국증시 오픈채팅 복붙용 브리핑 발송 창"""
     wd = now_kst.weekday()
     hm = now_kst.hour * 100 + now_kst.minute
-    return wd <= 4 and 810 <= hm <= 840
+    return wd <= 4 and (not is_krx_holiday(now_kst)) and 810 <= hm <= 840
 
 
 def _is_weekly_column_briefing_window(now_kst: datetime) -> bool:
@@ -869,7 +871,11 @@ def main():
 
     market = "KR" if args.force_kr else ("US" if args.force_us else detect_active_market(now_kst))
     if not market:
-        print(f"[{now_kst.strftime('%Y-%m-%d %H:%M:%S KST')}] ⏸️ 정규장 외 시간 — 대기 종료")
+        hol = get_krx_holiday_name(now_kst)
+        if hol:
+            print(f"[{now_kst.strftime('%Y-%m-%d %H:%M:%S KST')}] 🏖️ 한국 증시 휴장일({hol}) — 토큰발급·스캔 자동 휴식")
+        else:
+            print(f"[{now_kst.strftime('%Y-%m-%d %H:%M:%S KST')}] ⏸️ 정규장 외 시간 — 대기 종료")
         return
 
     from src.kis_broker import get_trading_mode
