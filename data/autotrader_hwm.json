@@ -32,10 +32,10 @@
   },
   "_daily_activity": {
     "2026-12-25:KR": {
-      "cycles": 7,
+      "cycles": 8,
       "blocked_reasons": [],
       "timing_blocked": 0,
-      "news_blocked": 6,
+      "news_blocked": 7,
       "committee_blocked": 0
     }
   },
