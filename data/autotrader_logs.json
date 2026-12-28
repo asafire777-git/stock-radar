@@ -1714,5 +1714,17 @@
     "status": "성공",
     "order_no": "0003696600",
     "timestamp": "2026-12-28 09:21:46"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "049470",
+    "name": "비트플래닛",
+    "qty": 121,
+    "price": 1867,
+    "reason": "AI A등급(75점) · 상승확률 81.1%",
+    "status": "성공",
+    "order_no": "0005152800",
+    "timestamp": "2026-12-28 09:51:49"
   }
 ]
