@@ -1738,5 +1738,17 @@
     "status": "성공",
     "order_no": "0008273700",
     "timestamp": "2026-12-28 11:21:41"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "259630",
+    "name": "엠플러스",
+    "qty": 22,
+    "price": 10250,
+    "reason": "AI S등급(84점) · 상승확률 86.0%",
+    "status": "성공",
+    "order_no": "0008505300",
+    "timestamp": "2026-12-28 11:31:50"
   }
 ]
