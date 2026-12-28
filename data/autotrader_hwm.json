@@ -64,5 +64,11 @@
     "avg_price": 2129.0,
     "partial_done": false,
     "sl_strikes": 0
+  },
+  "259630": {
+    "peak_rt": 0.09,
+    "avg_price": 10270.0,
+    "partial_done": false,
+    "sl_strikes": 0
   }
 }
