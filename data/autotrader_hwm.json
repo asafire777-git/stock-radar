@@ -33,9 +33,10 @@
   },
   "_daily_activity": {
     "2026-12-28:KR": {
-      "cycles": 18,
+      "cycles": 19,
       "blocked_reasons": [
-        "국내 지수 실시간 급락 브레이크 발동"
+        "국내 지수 실시간 급락 브레이크 발동",
+        "🔴 LIVE 안전장치: 1일 최대 신규매수 한도"
       ],
       "timing_blocked": 0,
       "news_blocked": 0,
