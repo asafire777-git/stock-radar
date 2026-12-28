@@ -30,11 +30,11 @@
     "sl_strikes": 0
   },
   "_daily_activity": {
-    "2026-12-25:KR": {
-      "cycles": 9,
+    "2026-12-28:KR": {
+      "cycles": 1,
       "blocked_reasons": [],
       "timing_blocked": 0,
-      "news_blocked": 7,
+      "news_blocked": 0,
       "committee_blocked": 0
     }
   },
