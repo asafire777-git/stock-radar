@@ -1822,5 +1822,17 @@
     "status": "성공",
     "order_no": "0005058000",
     "timestamp": "2026-12-29 09:28:41"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "376900",
+    "name": "로킷헬스케어",
+    "qty": 8,
+    "price": 27700,
+    "reason": "AI S등급(84점) · 상승확률 86.7%",
+    "status": "성공",
+    "order_no": "0008562800",
+    "timestamp": "2026-12-29 10:17:43"
   }
 ]
