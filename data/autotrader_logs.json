@@ -1906,5 +1906,17 @@
     "status": "성공",
     "order_no": "0015854600",
     "timestamp": "2026-12-29 12:50:20"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "009835",
+    "name": "한화솔루션우",
+    "qty": 83,
+    "price": 15560,
+    "reason": "AI S등급(90점) · 상승확률 90.4%",
+    "status": "성공",
+    "order_no": "0016310200",
+    "timestamp": "2026-12-29 13:01:45"
   }
 ]
