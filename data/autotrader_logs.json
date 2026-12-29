@@ -1750,5 +1750,17 @@
     "status": "성공",
     "order_no": "0008505300",
     "timestamp": "2026-12-28 11:31:50"
+  },
+  {
+    "mode": "WS_LIVE_KR",
+    "action": "PARTIAL_TAKE_PROFIT",
+    "code": "011230",
+    "name": "삼화전자",
+    "qty": 53,
+    "price": "2,470원",
+    "reason": "⚡ 0.1초 1차 50% 분할익절 (+16.02% ≥ +16.0%)",
+    "status": "성공",
+    "order_no": "0001952800",
+    "timestamp": "2026-12-29 09:00:14"
   }
 ]
