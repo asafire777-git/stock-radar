@@ -1798,5 +1798,17 @@
     "status": "성공",
     "order_no": "0003357500",
     "timestamp": "2026-12-29 09:12:44"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "075130",
+    "name": "플랜티넷",
+    "qty": 105,
+    "price": 2165,
+    "reason": "AI S등급(90점) · 상승확률 90.4%",
+    "status": "성공",
+    "order_no": "0004307900",
+    "timestamp": "2026-12-29 09:21:43"
   }
 ]
