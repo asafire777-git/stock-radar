@@ -1072,7 +1072,8 @@ def _render_kis_autotrading_panel(is_dark: bool = False):
             st.caption(
                 f"현재 예산 소진율: 🇰🇷 국내 **{kr_eval:,}원 / {int(kr_cap_krw):,}원** ({(kr_eval/kr_cap_krw*100 if kr_cap_krw else 0):.1f}%) · "
                 f"🇺🇸 미국 **{us_eval:,}원 / {int(us_cap_krw):,}원** ({(us_eval/us_cap_krw*100 if us_cap_krw else 0):.1f}%) · "
-                f"비상현금 잠금선 **{int(total_net_krw * min_res_pct / 100.0):,}원** (현재 현금 {real_cash_krw:,}원)"
+                f"비상현금 잠금선 **{int(total_net_krw * min_res_pct / 100.0):,}원** (현재 현금 {real_cash_krw:,}원) · "
+                f"🔥 초확신 90%+ 부스트 상한 **{int(cfg.get('live_high_conviction_cap_krw', 2000000)):,}원** (현금 여유분 자동 증액)"
             )
 
         # 📦 통합 보유 종목 전체 현황 (국내 + 미국 한눈에 보기)

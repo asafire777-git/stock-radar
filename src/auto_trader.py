@@ -27,23 +27,32 @@ DEFAULT_AUTOTRADER_CONFIG = {
     "min_score": 80,                   # 최소 AI 종합점수
     "min_upside_prob": 70.0,           # 최소 5일 상승확률 (%)
     "max_day_change_rate": 15.0,       # 추격매수 방지 상한 등락률 (%)
-    "take_profit_pct": 6.0,            # 1차 목표 익절률 (%) — 분할 익절 ON 시 50% 매도 후 잔여 50% 트레일링
-    "stop_loss_pct": -3.0,             # 기계적 손절률 (%)
+    "take_profit_pct": 10.0,           # 1차 목표 익절률 (%) — 분할 익절 ON 시 50% 매도 후 잔여 50% 트레일링
+    "stop_loss_pct": -6.0,             # 기계적 손절률 (%)
     "daily_loss_limit_pct": -3.0,      # 일일 계좌 평가손실 셧다운 한도 (%)
     "enable_news_filter": True,        # 매수 직전 AI 뉴스·악재 자동 판독 차단 필터
     "enable_intraday_timing": True,    # 단타 장중 5분봉/윗꼬리 진입 타이밍 정밀 필터
     "enable_trailing_stop": True,      # 트레일링 스탑 (고점 추적 익절) 활성화
     "enable_partial_tp": True,         # 1차 목표가 도달 시 50% 분할 익절 + 50% 수익 극대화
-    "enable_two_strike_sl": True,      # 2회 연속 이탈 확인 손절 (잠깐 흔들림 방어, 1.8배 급락 시 즉시 손절)
+    "enable_two_strike_sl": True,      # 2회 연속 이탈 확인 손절 (잠깐 흔들림 방어, 1.5배 급락 시 즉시 손절)
     "enable_ai_committee": True,       # 3자 AI 투자위원회 (차트·뉴스·거시) 합의 엔진
     "enable_regime_sizing": True,      # VIX·지수 국면 + ATR 변동성 역가중 자동 비중 조절
-    "trailing_activate_pct": 4.0,      # 트레일링 스탑 발동 수익률 (%)
-    "trailing_drop_pct": 2.5,          # 최고 수익률 대비 하락 이탈 시 전량 익절 (%)
+    "trailing_activate_pct": 6.0,      # 트레일링 스탑 발동 수익률 (%)
+    "trailing_drop_pct": 2.2,          # 최고 수익률 대비 하락 이탈 시 전량 익절 (%)
+    "enable_time_stop": True,          # 장기 횡보 좀비 종목 자동 교체 (시간 손절) 활성화
+    "time_stop_trading_days": 5,       # 매수 후 경과 거래일 수 (기본 5거래일)
+    "time_stop_max_profit_pct": 0.0,   # 시간 손절 기준 수익률 상한 (기본 0.0% 이하)
     "min_cash_reserve_pct": 20.0,      # 예수금 보호 가드레일: 전체 순자산 대비 최소 비상현금 유지 비율 (%)
     "kr_budget_cap_krw": 5000000,      # 국내주식 최대 누적 투입 상한 (원)
     "us_budget_cap_krw": 5000000,      # 미국주식 최대 누적 투입 상한 (원)
     "live_daily_buy_cap_krw": 1000000, # 실전(LIVE) 1일 최대 신규 매수 합계 하드캡 (원)
     "live_max_per_stock_krw": 500000,  # 실전(LIVE) 1종목당 최대 주문 상한 하드캡 (원)
+    "enable_high_conviction_boost": True,     # AI S등급·90점+·상승확률 90%+·3/3 만장일치 초확신 부스트 활성화
+    "high_conviction_min_prob": 90.0,         # 초확신 부스트 최소 5일 상승확률 (%)
+    "high_conviction_min_score": 90,          # 초확신 부스트 최소 AI 종합점수
+    "live_high_conviction_cap_krw": 2000000,  # 초확신 종목 1종목 최대 상한 (원)
+    "live_high_conviction_daily_cap_krw": 2500000,  # 초확신 종목 포함 시 1일 최대 신규매수 한도 (원)
+    "live_high_conviction_budget_boost_krw": 2000000, # 초확신 종목에 한해 전체 현금에서 추가 증액 허용 (원, 비상현금 20%는 절대 보존)
     "live_kr_only": True,              # 실전(LIVE) 전환 시 국내 주식 전용 (미국 자동매매 차단 · 수수료/세금 절감)
     "block_same_day_rebuy": True,      # 당일 이미 매도(익절/손절)한 종목은 당일 재매수 자동 차단 (왕복 수수료 누수 방지)
     "enable_kr_index_brake": True,     # 국내 지수 실시간 급락 브레이크 활성화
@@ -469,22 +478,62 @@ def _grade_ok(grade: str, min_grade: str) -> bool:
     return order.get(str(grade).upper(), 0) >= order.get(str(min_grade).upper(), 2)
 
 
+def _lookup_entry_date(code: str, logs_cache: list) -> str:
+    """매매 감사 로그에서 해당 종목의 가장 최근 BUY 성공 일자(YYYY-MM-DD) 역조회"""
+    c_u = str(code).strip().upper()
+    for row in logs_cache:
+        if str(row.get("action", "")).upper() != "BUY":
+            continue
+        if "성공" not in str(row.get("status", "")):
+            continue
+        r_code = str(row.get("code", "")).strip().upper()
+        if r_code == c_u or (c_u.isdigit() and r_code.zfill(6) == c_u.zfill(6)):
+            ts = str(row.get("timestamp", ""))
+            if len(ts) >= 10:
+                return ts[:10]
+    return ""
+
+
+def _count_trading_days_since(entry_date_str: str, now_kst: datetime | None = None) -> int:
+    """매수일(YYYY-MM-DD) 이후 오늘까지 경과한 KRX 실제 거래일 수 계산 (주말·공휴일 제외)"""
+    if not entry_date_str or len(entry_date_str) < 10:
+        return 0
+    try:
+        from src.krx_holidays import is_krx_holiday
+        start_d = datetime.strptime(entry_date_str[:10], "%Y-%m-%d").replace(tzinfo=KST)
+        end_d = (now_kst or datetime.now(KST)).replace(hour=12, minute=0, second=0, microsecond=0)
+        cur = start_d + timedelta(days=1)
+        days_cnt = 0
+        while cur.date() <= end_d.date():
+            if cur.weekday() <= 4 and not is_krx_holiday(cur):
+                days_cnt += 1
+            cur += timedelta(days=1)
+        return days_cnt
+    except Exception:
+        return 0
+
+
 def evaluate_exit_signals(holdings: list, cfg: dict) -> list:
     """
-    보유 종목 청산 시그널 평가 (기계적 손절 + 50% 분할 익절 + 고점 추적 트레일링 스탑)
+    보유 종목 청산 시그널 평가 (기계적 손절 + 50% 분할 익절 + 고점 추적 트레일링 스탑 + 5거래일 시간 손절)
     """
     exits = []
-    tp = float(cfg.get("take_profit_pct", 6.0))
-    sl = float(cfg.get("stop_loss_pct", -3.0))
+    tp = float(cfg.get("take_profit_pct", 10.0))
+    sl = float(cfg.get("stop_loss_pct", -6.0))
     use_ts = bool(cfg.get("enable_trailing_stop", True))
     use_partial = bool(cfg.get("enable_partial_tp", True))
     use_two_strike = bool(cfg.get("enable_two_strike_sl", True))
-    ts_act = float(cfg.get("trailing_activate_pct", 4.0))
-    ts_drop = float(cfg.get("trailing_drop_pct", 2.5))
-    hard_crash_sl = round(sl * 1.8, 2)  # 예: -3% 설정 시 -5.4% 이상 급락은 1회만에 즉시 손절
+    ts_act = float(cfg.get("trailing_activate_pct", 6.0))
+    ts_drop = float(cfg.get("trailing_drop_pct", 2.2))
+    hard_crash_sl = round(sl * 1.5, 2)  # 예: -6% 설정 시 -9.0% 이상 급락은 1회만에 즉시 손절
+    use_time_stop = bool(cfg.get("enable_time_stop", True))
+    ts_days_lim = int(cfg.get("time_stop_trading_days", 5))
+    ts_max_rt = float(cfg.get("time_stop_max_profit_pct", 0.0))
 
     hwm = load_hwm_state()
+    logs_cache = load_trade_logs(limit=200) if use_time_stop else []
     held_keys = set()
+    today_ymd = datetime.now(KST).strftime("%Y-%m-%d")
 
     for h in holdings:
         code = str(h.get("code", "")).strip().upper()
@@ -497,20 +546,22 @@ def evaluate_exit_signals(holdings: list, cfg: dict) -> list:
         avg_px = float(h.get("avg_price", 0.0) or 0.0)
         rec = hwm.get(code, {"peak_rt": rt, "avg_price": avg_px, "partial_done": False, "sl_strikes": 0})
         prev_avg = float(rec.get("avg_price", 0.0) or 0.0)
-        # 재매수로 평단가가 0.5% 이상 변경되었으면 이전 포지션의 낡은 고점(HWM) 즉시 초기화
+        # 재매수로 평단가가 0.5% 이상 변경되었으면 이전 포지션의 낡은 고점(HWM)·매수일 즉시 초기화
         if avg_px > 0 and prev_avg > 0 and abs(avg_px - prev_avg) / prev_avg >= 0.005:
             peak_rt = rt
             partial_done = False
             sl_strikes = 0
+            entry_date = _lookup_entry_date(code, logs_cache) or today_ymd
         else:
             peak_rt = max(float(rec.get("peak_rt", rt)), rt)
             partial_done = bool(rec.get("partial_done", False))
             sl_strikes = int(rec.get("sl_strikes", 0))
+            entry_date = str(rec.get("entry_date", "") or "") or _lookup_entry_date(code, logs_cache) or today_ymd
 
-        # 1순위: 기계적 손절 (2회 연속 이탈 확인 + 1.8배 급락 시 즉시 손절)
+        # 1순위: 기계적 손절 (2회 연속 이탈 확인 + 1.5배 급락 시 즉시 손절)
         if rt <= sl:
             sl_strikes += 1
-            hwm[code] = {"peak_rt": round(peak_rt, 2), "avg_price": round(avg_px, 4), "partial_done": partial_done, "sl_strikes": sl_strikes}
+            hwm[code] = {"peak_rt": round(peak_rt, 2), "avg_price": round(avg_px, 4), "partial_done": partial_done, "sl_strikes": sl_strikes, "entry_date": entry_date}
             if (not use_two_strike) or (rt <= hard_crash_sl) or (sl_strikes >= 2):
                 reason_sl = (
                     f"급락 즉시 손절 ({rt:+.2f}% ≤ {hard_crash_sl:.1f}%)"
@@ -526,7 +577,7 @@ def evaluate_exit_signals(holdings: list, cfg: dict) -> list:
         else:
             # 손절선 위로 회복되면 연속 이탈 카운트 즉시 초기화
             sl_strikes = 0
-            hwm[code] = {"peak_rt": round(peak_rt, 2), "avg_price": round(avg_px, 4), "partial_done": partial_done, "sl_strikes": 0}
+            hwm[code] = {"peak_rt": round(peak_rt, 2), "avg_price": round(avg_px, 4), "partial_done": partial_done, "sl_strikes": 0, "entry_date": entry_date}
 
         # 2순위: 트레일링 스탑 (고점 +ts_act% 돌파 후 고점 대비 -ts_drop% 밀리면 전량 익절)
         if use_ts and peak_rt >= ts_act and rt <= (peak_rt - ts_drop):
@@ -553,6 +604,19 @@ def evaluate_exit_signals(holdings: list, cfg: dict) -> list:
                 })
             elif not use_ts:
                 exits.append({**h, "qty": qty, "action": "SELL", "exit_type": "TAKE_PROFIT", "reason": f"목표 익절 도달 ({rt:+.2f}% ≥ +{tp:.1f}%)"})
+            continue
+
+        # 4순위: 시간 손절 (Time-Stop) — 5거래일 이상 경과했는데 수익률 <= 0%인 장기 횡보·좀비 종목 자동 교체
+        if use_time_stop and ts_days_lim > 0 and rt <= ts_max_rt:
+            held_tdays = _count_trading_days_since(entry_date)
+            if held_tdays >= ts_days_lim:
+                exits.append({
+                    **h,
+                    "qty": qty,
+                    "action": "SELL",
+                    "exit_type": "TIME_STOP",
+                    "reason": f"⏰ {held_tdays}거래일 시간 손절 ({rt:+.2f}% ≤ {ts_max_rt:+.1f}% · 좀비 종목 교체)",
+                })
 
     # 더 이상 보유하지 않는 종목은 HWM에서 정리 (내부 메타 키 '_' 접두사는 보존)
     for old_k in list(hwm.keys()):
@@ -610,15 +674,17 @@ def evaluate_buy_signals(candidates: list, holdings: list, cfg: dict) -> list:
     min_prob = float(cfg.get("min_upside_prob", 70.0))
     max_chg = float(cfg.get("max_day_change_rate", 15.0))
 
+    hc_enabled = bool(cfg.get("enable_high_conviction_boost", True))
+    hc_min_prob = float(cfg.get("high_conviction_min_prob", 90.0))
+    hc_min_score = float(cfg.get("high_conviction_min_score", 90))
+    hc_cap_krw = int(cfg.get("live_high_conviction_cap_krw", 2000000))
+
     buys = []
     for c in candidates or []:
         if len(buys) >= slots_left:
             break
         code = str(c.get("code", "")).zfill(6)
         if not code.isdigit() or code in held_codes or code in sold_today:
-            continue
-        price = int(float(c.get("price", 0)))
-        if price <= 0 or price > budget:
             continue
         grade = str(c.get("grade", "B"))
         score = float(c.get("total_score", 0))
@@ -632,7 +698,13 @@ def evaluate_buy_signals(candidates: list, holdings: list, cfg: dict) -> list:
         if chg > max_chg:
             continue
 
-        qty = int(budget // price)
+        is_hc_cand = hc_enabled and grade.upper() == "S" and score >= hc_min_score and prob >= hc_min_prob
+        cand_budget = max(budget, hc_cap_krw) if is_hc_cand else budget
+        price = int(float(c.get("price", 0)))
+        if price <= 0 or price > cand_budget:
+            continue
+
+        qty = int(cand_budget // price)
         if qty <= 0:
             continue
         est_amt = qty * price
@@ -728,34 +800,55 @@ def _apply_regime_and_committee(
         if live_cap > 0:
             base_budget = min(base_budget, (live_cap / 1400.0) if is_us else float(live_cap))
 
-    for b in buys:
-        # 1) 거시 국면 × 종목 변동성(ATR) 리스크 패리티 비중 자동 조절
-        reg_mult = float(regime.get("multiplier", 1.0)) if use_regime else 1.0
-        atr_mult, atr_lbl = compute_atr_volatility_scale(b.get("change_rate", 0.0)) if use_regime else (1.0, "고정비중")
-        eff_budget = base_budget * reg_mult * atr_mult
-        px = float(b.get("price_usd") if is_us else b.get("price", 0))
-        if px > 0 and use_regime:
-            new_qty = max(1, int(eff_budget // px)) if eff_budget >= px else (1 if base_budget >= px else 0)
-            b["qty"] = new_qty
-            if is_us:
-                b["est_amt_usd"] = round(new_qty * px, 2)
-            else:
-                b["est_amt"] = int(new_qty * px)
-        b["sizing_note"] = f"{regime['regime']}({int(reg_mult*100)}%)×{atr_lbl}"
+    hc_enabled = (not is_us) and bool(cfg.get("enable_high_conviction_boost", True))
+    hc_min_prob = float(cfg.get("high_conviction_min_prob", 90.0))
+    hc_min_score = float(cfg.get("high_conviction_min_score", 90))
+    hc_cap_krw = int(cfg.get("live_high_conviction_cap_krw", 2000000))
 
-        # 2) 3자 AI 투자위원회 (차트·뉴스·거시) 합의 심사
+    for b in buys:
+        # 1) 3자 AI 투자위원회 (차트·뉴스·거시) 합의 심사 먼저 수행 (초확신 부스트 3/3 만장일치 자격 판별)
         if use_comm:
             t_res = {"ok": True, "label": b.get("timing_label", "⚪ 통과")}
             n_res = {"verdict": b.get("news_verdict", "NEUTRAL"), "reason": b.get("news_reason", "")}
             c_res = evaluate_three_agent_committee(b, t_res, n_res, regime)
             b["committee_badge"] = c_res["badge"]
             b["committee_summary"] = c_res["summary"]
-            if not c_res["approved"] or b.get("qty", 0) <= 0:
+            if not c_res["approved"]:
                 committee_blocked.append(b)
                 continue
         else:
             b["committee_badge"] = "미사용"
             b["committee_summary"] = "-"
+
+        # 2) 초확신(90%+) 4중 자격 판별: S등급 + 90점+ + 상승확률 90%+ + 3/3 만장일치 + 비하락장
+        is_hc = (
+            hc_enabled
+            and str(b.get("grade", "")).upper() == "S"
+            and float(b.get("score", 0)) >= hc_min_score
+            and float(b.get("upside_prob", 0)) >= hc_min_prob
+            and str(regime.get("regime", "")) != "BEAR"
+            and (("3/3" in str(b.get("committee_badge", ""))) or (not use_comm))
+        )
+        b["high_conviction"] = is_hc
+        stock_base = float(max(base_budget, hc_cap_krw)) if is_hc else base_budget
+
+        # 3) 거시 국면 × 종목 변동성(ATR) 리스크 패리티 비중 자동 조절
+        reg_mult = float(regime.get("multiplier", 1.0)) if use_regime else 1.0
+        atr_mult, atr_lbl = compute_atr_volatility_scale(b.get("change_rate", 0.0)) if use_regime else (1.0, "고정비중")
+        eff_budget = stock_base * reg_mult * atr_mult
+        px = float(b.get("price_usd") if is_us else b.get("price", 0))
+        if px > 0 and use_regime:
+            new_qty = max(1, int(eff_budget // px)) if eff_budget >= px else (1 if stock_base >= px else 0)
+            b["qty"] = new_qty
+            if is_us:
+                b["est_amt_usd"] = round(new_qty * px, 2)
+            else:
+                b["est_amt"] = int(new_qty * px)
+        if b.get("qty", 0) <= 0:
+            committee_blocked.append(b)
+            continue
+        hc_tag = f"🔥초확신90%+(상한{hc_cap_krw // 10000}만) · " if is_hc else ""
+        b["sizing_note"] = f"{hc_tag}{regime['regime']}({int(reg_mult*100)}%)×{atr_lbl}"
 
         approved.append(b)
     return approved, committee_blocked, regime
@@ -811,6 +904,9 @@ def _apply_cash_and_budget_guardrail(
     cap_krw = int(cfg.get("us_budget_cap_krw", 5000000) if is_us else cfg.get("kr_budget_cap_krw", 5000000))
     live_per_stock_cap = int(cfg.get("live_max_per_stock_krw", 500000))
     live_daily_cap = int(cfg.get("live_daily_buy_cap_krw", 1000000))
+    hc_per_stock_cap = int(cfg.get("live_high_conviction_cap_krw", 2000000))
+    hc_daily_cap = int(cfg.get("live_high_conviction_daily_cap_krw", 2500000))
+    hc_budget_boost = int(cfg.get("live_high_conviction_budget_boost_krw", 2000000))
     today_spent = _get_today_buy_spent_krw() if is_live_mode else 0
     remaining_daily_live = max(0, live_daily_cap - today_spent) if is_live_mode else 10**12
 
@@ -820,26 +916,51 @@ def _apply_cash_and_budget_guardrail(
     block_note = ""
 
     for b in buys:
-        est_krw = int(round(float(b.get("limit_price_usd", 0)) * int(b.get("qty", 0)) * 1400.0)) if is_us else int(float(b.get("price", 0)) * int(b.get("qty", 0)))
-        if est_krw <= 0:
+        is_hc = (not is_us) and bool(b.get("high_conviction", False)) and bool(cfg.get("enable_high_conviction_boost", True))
+        eff_per_stock_cap = max(live_per_stock_cap, hc_per_stock_cap) if is_hc else live_per_stock_cap
+        eff_daily_rem = (max(0, max(live_daily_cap, hc_daily_cap) - today_spent) if is_live_mode else 10**12) if is_hc else remaining_daily_live
+        eff_rem_cap = (remaining_cap + hc_budget_boost) if is_hc else remaining_cap
+
+        px = float(b.get("limit_price_usd", 0) if is_us else b.get("price", 0))
+        qty = int(b.get("qty", 0))
+        est_krw = int(round(px * qty * (1400.0 if is_us else 1.0)))
+        if est_krw <= 0 or px <= 0:
             continue
-        if is_live_mode and live_per_stock_cap > 0 and est_krw > live_per_stock_cap:
-            block_note = f"🔴 LIVE 안전장치: 1종목 주문 상한({live_per_stock_cap:,}원) 초과 차단 ({est_krw:,}원)"
+
+        # 초확신 종목이 남은 일일한도/가용예수금/예산상한을 살짝 초과하면 거절 대신 가용 한도 내 수량으로 자동 맞춤
+        if is_hc:
+            max_allow_krw = min(
+                eff_per_stock_cap if (is_live_mode and eff_per_stock_cap > 0) else 10**12,
+                eff_daily_rem if (is_live_mode and hc_daily_cap > 0) else 10**12,
+                spendable_cash,
+                eff_rem_cap if cap_krw > 0 else 10**12,
+            )
+            if 0 < max_allow_krw < est_krw and max_allow_krw >= px:
+                adj_qty = int(max_allow_krw // px)
+                if adj_qty > 0:
+                    b["qty"] = adj_qty
+                    b["est_amt"] = int(adj_qty * px)
+                    est_krw = b["est_amt"]
+
+        if is_live_mode and eff_per_stock_cap > 0 and est_krw > eff_per_stock_cap:
+            block_note = f"🔴 LIVE 안전장치: 1종목 주문 상한({eff_per_stock_cap:,}원) 초과 차단 ({est_krw:,}원)"
             continue
-        if is_live_mode and live_daily_cap > 0 and est_krw > remaining_daily_live:
-            block_note = f"🔴 LIVE 안전장치: 1일 최대 신규매수 한도({live_daily_cap:,}원) 도달 — 추가 매수 차단"
+        if is_live_mode and (hc_daily_cap if is_hc else live_daily_cap) > 0 and est_krw > eff_daily_rem:
+            lim_show = max(live_daily_cap, hc_daily_cap) if is_hc else live_daily_cap
+            block_note = f"🔴 LIVE 안전장치: 1일 최대 신규매수 한도({lim_show:,}원) 도달 — 추가 매수 차단"
             continue
         if est_krw > spendable_cash:
             block_note = f"예수금 보호 가드레일 작동 (최소 비상현금 {reserve_pct:.0f}% = {min_cash_floor:,}원 유지)"
             continue
-        if cap_krw > 0 and est_krw > remaining_cap:
+        if cap_krw > 0 and est_krw > eff_rem_cap:
             mkt_nm = "미국주식" if is_us else "국내주식"
             block_note = f"{mkt_nm} 예산 상한({cap_krw:,}원) 도달 — 추가 매수 차단"
             continue
         allowed_buys.append(b)
         spendable_cash -= est_krw
-        remaining_cap -= est_krw
-        remaining_daily_live -= est_krw
+        remaining_cap = max(0, remaining_cap - est_krw)
+        remaining_daily_live = max(0, remaining_daily_live - est_krw)
+        today_spent += est_krw
 
     return allowed_buys, block_note
 
