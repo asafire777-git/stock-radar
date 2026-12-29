@@ -12,13 +12,14 @@
   "_daily_loss_latch": {},
   "_daily_activity": {
     "2026-12-29:KR": {
-      "cycles": 34,
+      "cycles": 35,
       "blocked_reasons": [
         "당일 손절 2회 도달",
-        "🔴 LIVE 안전장치: 1일 최대 신규매수 한도"
+        "🔴 LIVE 안전장치: 1일 최대 신규매수 한도",
+        "🔴 LIVE 안전장치: 잔여 한도 부족"
       ],
       "timing_blocked": 0,
-      "news_blocked": 4,
+      "news_blocked": 5,
       "committee_blocked": 0
     }
   },
