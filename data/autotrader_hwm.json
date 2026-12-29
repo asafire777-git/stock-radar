@@ -20,8 +20,10 @@
   },
   "_daily_activity": {
     "2026-12-29:KR": {
-      "cycles": 2,
-      "blocked_reasons": [],
+      "cycles": 3,
+      "blocked_reasons": [
+        "당일 손절 2회 도달"
+      ],
       "timing_blocked": 0,
       "news_blocked": 0,
       "committee_blocked": 0
