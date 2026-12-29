@@ -1858,5 +1858,17 @@
     "status": "성공",
     "order_no": "0013356900",
     "timestamp": "2026-12-29 11:51:15"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "009830",
+    "name": "한화솔루션",
+    "qty": 8,
+    "price": 25300,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0013368700",
+    "timestamp": "2026-12-29 11:51:40"
   }
 ]
