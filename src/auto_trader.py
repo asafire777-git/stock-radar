@@ -49,7 +49,7 @@ DEFAULT_AUTOTRADER_CONFIG = {
     "enable_kr_index_brake": True,     # 국내 지수 실시간 급락 브레이크 활성화
     "kr_kospi_brake_pct": -1.5,        # 코스피 실시간 등락률 -1.5% 이하 시 국내 신규 매수 차단
     "kr_kosdaq_brake_pct": -2.0,       # 코스닥 실시간 등락률 -2.0% 이하 시 국내 신규 매수 차단
-    "max_daily_stop_losses": 2,        # 당일 손절 누적 횟수 도달 시 금일 장 마감까지 신규 매수 영구 잠금
+    "max_daily_stop_losses": 3,        # 당일 순손절(손절 종목수 - 익절 종목수) 도달 시 금일 장 마감까지 신규 매수 영구 잠금
     "max_buys_per_cycle": 1,           # 1회(10분) 사이클당 최대 신규 매수 종목 수 (시간 분산 진입)
 }
 
@@ -886,13 +886,14 @@ def _check_kr_intraday_crash_brake(cfg: dict) -> tuple[bool, str, dict]:
     return False, "", idx
 
 
-def _count_today_stop_losses(market: str = "KR") -> int:
-    """오늘(KST) 해당 시장에서 체결된 손절 횟수 집계"""
+def _count_today_exit_outcomes(market: str = "KR") -> tuple[int, int]:
+    """오늘(KST) 해당 시장의 (손절 종목 수, 익절 종목 수) 집계 — 동일 종목 분할익절 중복 카운트 방지"""
     try:
         today_prefix = datetime.now(KST).strftime("%Y-%m-%d")
         mkt = str(market or "KR").upper()
-        logs = load_trade_logs()
-        cnt = 0
+        logs = load_trade_logs(limit=120)
+        sl_codes: set[str] = set()
+        tp_codes: set[str] = set()
         for row in logs:
             if not str(row.get("timestamp", "")).startswith(today_prefix):
                 continue
@@ -902,26 +903,36 @@ def _count_today_stop_losses(market: str = "KR") -> int:
             row_is_us = "US" in mode_u
             if (mkt == "US" and not row_is_us) or (mkt == "KR" and row_is_us):
                 continue
+            code = str(row.get("code", "")).strip().upper() or str(row.get("name", ""))
             act_u = str(row.get("action", "")).upper()
             reason = str(row.get("reason", ""))
             if act_u in ("STOP_LOSS", "EMERGENCY_STOP_LOSS") or ("손절" in reason):
-                cnt += 1
-        return cnt
+                sl_codes.add(code)
+            elif act_u in ("TRAILING_STOP", "TAKE_PROFIT", "PARTIAL_TAKE_PROFIT") or ("익절" in reason) or ("트레일링" in reason):
+                tp_codes.add(code)
+        return len(sl_codes), len(tp_codes)
     except Exception:
-        return 0
+        return 0, 0
+
+
+def _count_today_stop_losses(market: str = "KR") -> int:
+    """오늘(KST) 해당 시장에서 체결된 손절 종목 수 (하위 호환 래퍼)"""
+    sl_cnt, _ = _count_today_exit_outcomes(market)
+    return sl_cnt
 
 
 def _check_or_set_daily_loss_latch(market: str, eval_profit_rate: float, cfg: dict) -> tuple[bool, str]:
     """
     일일 손실 한도 당일 영구 잠금 (Daily Latch):
-    - 하루 중 한 번이라도 일일 손실 한도(daily_loss_limit_pct) 도달 OR 당일 손절 max_daily_stop_losses회 이상 발생 시
-      손절 청산으로 미실현 평가수익률이 0%대로 회복되더라도 금일 장 마감까지 신규 매수 잠금을 유지.
+    - 일일 손실 한도(daily_loss_limit_pct) 도달 시 금일 장 마감까지 신규 매수 영구 잠금.
+    - 순손절(당일 손절 종목 수 - 당일 익절 종목 수) >= max_daily_stop_losses(기본 3회) 도달 시 영구 잠금.
+      (이미 익절로 수익을 쌓은 상승장에서 구 보유종목 손절 2건으로 하루 종일 매수가 잠기는 기회비용 방지)
     """
     today = datetime.now(KST).strftime("%Y-%m-%d")
     mkt = str(market or "KR").upper()
     latch_key = f"{today}:{mkt}"
     loss_lim = float(cfg.get("daily_loss_limit_pct", -3.0))
-    sl_lim = int(cfg.get("max_daily_stop_losses", 2))
+    sl_lim = int(cfg.get("max_daily_stop_losses", 3))
 
     hwm = load_hwm_state()
     latches = hwm.get("_daily_loss_latch")
@@ -930,16 +941,26 @@ def _check_or_set_daily_loss_latch(market: str, eval_profit_rate: float, cfg: di
     # 어제 이전 잠금 자동 해제
     latches = {k: v for k, v in latches.items() if str(k).startswith(today + ":")}
 
+    sl_cnt, tp_cnt = _count_today_exit_outcomes(mkt)
+    net_sl = sl_cnt - tp_cnt
+
     if latch_key in latches:
-        return True, str(latches[latch_key])
+        existing_msg = str(latches[latch_key])
+        # 기존 구(舊) '당일 손절 N회' 잠금이 상향된 순손절 기준(net_sl < sl_lim)을 하회하면 자동 해제
+        if ("당일 손절" in existing_msg or "순손절" in existing_msg) and (sl_lim <= 0 or net_sl < sl_lim):
+            latches.pop(latch_key, None)
+            hwm["_daily_loss_latch"] = latches
+            save_hwm_state(hwm)
+        else:
+            return True, existing_msg
 
     triggered_reason = ""
     if eval_profit_rate <= loss_lim:
         triggered_reason = f"일일 손실 한도({loss_lim}%) 도달 — 금일 장 마감까지 신규 매수 영구 잠금"
-    elif sl_lim > 0:
-        sl_cnt = _count_today_stop_losses(mkt)
-        if sl_cnt >= sl_lim:
-            triggered_reason = f"당일 손절 {sl_cnt}회 도달(상한 {sl_lim}회) — 금일 장 마감까지 신규 매수 영구 잠금"
+    elif sl_lim > 0 and net_sl >= sl_lim:
+        triggered_reason = (
+            f"당일 순손절 {net_sl}회 도달 (손절 {sl_cnt}건 - 익절 {tp_cnt}건 ≥ 상한 {sl_lim}회) — 금일 장 마감까지 신규 매수 영구 잠금"
+        )
 
     if triggered_reason:
         latches[latch_key] = triggered_reason

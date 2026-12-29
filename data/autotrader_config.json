@@ -25,5 +25,6 @@
   "live_max_per_stock_krw": 500000,
   "live_daily_buy_cap_krw": 1000000,
   "live_kr_only": true,
-  "block_same_day_rebuy": true
+  "block_same_day_rebuy": true,
+  "max_daily_stop_losses": 3
 }
