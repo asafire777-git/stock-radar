@@ -56,8 +56,15 @@
     "entry_date": "2026-12-29"
   },
   "000250": {
-    "peak_rt": 5.49,
+    "peak_rt": 5.94,
     "avg_price": 218500.0,
+    "partial_done": false,
+    "sl_strikes": 0,
+    "entry_date": "2026-12-29"
+  },
+  "464080": {
+    "peak_rt": 0.63,
+    "avg_price": 11030.0,
     "partial_done": false,
     "sl_strikes": 0,
     "entry_date": "2026-12-29"
