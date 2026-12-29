@@ -8,7 +8,7 @@
   "_daily_loss_latch": {},
   "_daily_activity": {
     "2026-12-29:KR": {
-      "cycles": 18,
+      "cycles": 19,
       "blocked_reasons": [
         "당일 손절 2회 도달"
       ],
