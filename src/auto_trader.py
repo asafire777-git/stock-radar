@@ -53,6 +53,7 @@ DEFAULT_AUTOTRADER_CONFIG = {
     "live_high_conviction_cap_krw": 2000000,  # 초확신 종목 1종목 최대 상한 (원)
     "live_high_conviction_daily_cap_krw": 2500000,  # 초확신 종목 포함 시 1일 최대 신규매수 한도 (원)
     "live_high_conviction_budget_boost_krw": 2000000, # 초확신 종목에 한해 전체 현금에서 추가 증액 허용 (원, 비상현금 20%는 절대 보존)
+    "live_high_conviction_min_order_krw": 300000,     # 초확신 잔여 한도 맞춤 시 최소 주문 금액 (원 미만 자투리 매수 스킵)
     "live_kr_only": True,              # 실전(LIVE) 전환 시 국내 주식 전용 (미국 자동매매 차단 · 수수료/세금 절감)
     "block_same_day_rebuy": True,      # 당일 이미 매도(익절/손절)한 종목은 당일 재매수 자동 차단 (왕복 수수료 누수 방지)
     "enable_kr_index_brake": True,     # 국내 지수 실시간 급락 브레이크 활성화
@@ -927,7 +928,8 @@ def _apply_cash_and_budget_guardrail(
         if est_krw <= 0 or px <= 0:
             continue
 
-        # 초확신 종목이 남은 일일한도/가용예수금/예산상한을 살짝 초과하면 거절 대신 가용 한도 내 수량으로 자동 맞춤
+        # 초확신 종목이 남은 일일한도/가용예수금/예산상한을 초과하면 최소 주문액(30만원) 이상일 때만 잔여 한도에 맞춤 (미만은 자투리 슬롯 낭비 방지 스킵)
+        hc_min_order_krw = int(cfg.get("live_high_conviction_min_order_krw", 300000))
         if is_hc:
             max_allow_krw = min(
                 eff_per_stock_cap if (is_live_mode and eff_per_stock_cap > 0) else 10**12,
@@ -935,12 +937,20 @@ def _apply_cash_and_budget_guardrail(
                 spendable_cash,
                 eff_rem_cap if cap_krw > 0 else 10**12,
             )
-            if 0 < max_allow_krw < est_krw and max_allow_krw >= px:
+            if max_allow_krw < est_krw:
+                lim_show = max(live_daily_cap, hc_daily_cap)
+                if max_allow_krw < hc_min_order_krw or max_allow_krw < px:
+                    block_note = f"🔴 LIVE 안전장치: 잔여 한도 부족({int(max_allow_krw):,}원 < 최소 {hc_min_order_krw:,}원 · 일일한도 {lim_show:,}원) — 자투리 매수 스킵"
+                    continue
                 adj_qty = int(max_allow_krw // px)
-                if adj_qty > 0:
-                    b["qty"] = adj_qty
-                    b["est_amt"] = int(adj_qty * px)
-                    est_krw = b["est_amt"]
+                adj_amt = int(adj_qty * px)
+                if adj_qty <= 0 or adj_amt < hc_min_order_krw:
+                    block_note = f"🔴 LIVE 안전장치: 잔여 한도 부족({adj_amt:,}원 < 최소 {hc_min_order_krw:,}원 · 일일한도 {lim_show:,}원) — 자투리 매수 스킵"
+                    continue
+                b["qty"] = adj_qty
+                b["est_amt"] = adj_amt
+                est_krw = adj_amt
+                b["sizing_note"] = f"{b.get('sizing_note', '')} (잔여한도 {int(max_allow_krw // 10000)}만 맞춤)".strip()
 
         if is_live_mode and eff_per_stock_cap > 0 and est_krw > eff_per_stock_cap:
             block_note = f"🔴 LIVE 안전장치: 1종목 주문 상한({eff_per_stock_cap:,}원) 초과 차단 ({est_krw:,}원)"

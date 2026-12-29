@@ -33,6 +33,7 @@
   "live_high_conviction_cap_krw": 2000000,
   "live_high_conviction_daily_cap_krw": 2500000,
   "live_high_conviction_budget_boost_krw": 2000000,
+  "live_high_conviction_min_order_krw": 300000,
   "live_kr_only": true,
   "block_same_day_rebuy": true,
   "max_daily_stop_losses": 3
