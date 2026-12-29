@@ -1918,5 +1918,17 @@
     "status": "성공",
     "order_no": "0016310200",
     "timestamp": "2026-12-29 13:01:45"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "000250",
+    "name": "삼천당제약",
+    "qty": 1,
+    "price": 218000,
+    "reason": "AI S등급(98점) · 상승확률 95.0%",
+    "status": "성공",
+    "order_no": "0017182700",
+    "timestamp": "2026-12-29 13:21:39"
   }
 ]
