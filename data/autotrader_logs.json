@@ -1894,5 +1894,17 @@
     "status": "성공",
     "order_no": "0013420100",
     "timestamp": "2026-12-29 11:53:05"
+  },
+  {
+    "mode": "WS_LIVE_KR",
+    "action": "TRAILING_STOP",
+    "code": "009830",
+    "name": "한화솔루션",
+    "qty": 8,
+    "price": "26,300원",
+    "reason": "⚡ 0.1초 트레일링 스탑 (고점 +6.53% → +4.16%)",
+    "status": "성공",
+    "order_no": "0015854600",
+    "timestamp": "2026-12-29 12:50:20"
   }
 ]
