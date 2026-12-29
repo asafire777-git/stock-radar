@@ -17,12 +17,6 @@
     "partial_done": false,
     "sl_strikes": 0
   },
-  "000370": {
-    "peak_rt": 10.24,
-    "avg_price": 7320.0,
-    "partial_done": false,
-    "sl_strikes": 0
-  },
   "297890": {
     "peak_rt": 7.73,
     "avg_price": 1667.0,
@@ -47,18 +41,6 @@
   "039860": {
     "peak_rt": 2.25,
     "avg_price": 5320.0,
-    "partial_done": false,
-    "sl_strikes": 0
-  },
-  "049470": {
-    "peak_rt": -2.23,
-    "avg_price": 1852.0,
-    "partial_done": false,
-    "sl_strikes": 0
-  },
-  "011230": {
-    "peak_rt": 4.93,
-    "avg_price": 2129.0,
     "partial_done": false,
     "sl_strikes": 0
   },
