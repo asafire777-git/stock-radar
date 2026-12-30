@@ -2002,5 +2002,17 @@
     "status": "성공",
     "order_no": "0006136100",
     "timestamp": "2026-12-30 09:41:46"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "059100",
+    "name": "아이컴포넌트",
+    "qty": 41,
+    "price": 5490,
+    "reason": "AI A등급(80점) · 상승확률 84.3%",
+    "status": "성공",
+    "order_no": "0010520800",
+    "timestamp": "2026-12-30 10:51:47"
   }
 ]
