@@ -37,13 +37,6 @@
     "sl_strikes": 0,
     "entry_date": "2026-12-28"
   },
-  "338220": {
-    "peak_rt": 0.49,
-    "avg_price": 8160.0,
-    "partial_done": false,
-    "sl_strikes": 0,
-    "entry_date": "2026-12-29"
-  },
   "009835": {
     "peak_rt": 1.19,
     "avg_price": 15543.0,
@@ -51,15 +44,8 @@
     "sl_strikes": 0,
     "entry_date": "2026-12-29"
   },
-  "000250": {
-    "peak_rt": 6.4,
-    "avg_price": 218500.0,
-    "partial_done": false,
-    "sl_strikes": 0,
-    "entry_date": "2026-12-29"
-  },
   "464080": {
-    "peak_rt": 0.63,
+    "peak_rt": 1.9,
     "avg_price": 11030.0,
     "partial_done": false,
     "sl_strikes": 0,
