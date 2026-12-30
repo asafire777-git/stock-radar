@@ -1954,5 +1954,17 @@
     "status": "성공",
     "order_no": "0021179300",
     "timestamp": "2026-12-29 14:41:44"
+  },
+  {
+    "mode": "WS_LIVE_KR",
+    "action": "PARTIAL_TAKE_PROFIT",
+    "code": "338220",
+    "name": "뷰노",
+    "qty": 13,
+    "price": "9,880원",
+    "reason": "⚡ 0.1초 1차 50% 분할익절 (+21.08% ≥ +10.0%)",
+    "status": "성공",
+    "order_no": "0002309700",
+    "timestamp": "2026-12-30 09:02:24"
   }
 ]
