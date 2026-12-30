@@ -7,12 +7,12 @@
   "_daily_loss_latch": {},
   "_daily_activity": {
     "2026-12-30:KR": {
-      "cycles": 3,
+      "cycles": 4,
       "blocked_reasons": [
         "국내 지수 실시간 급락 브레이크 발동"
       ],
       "timing_blocked": 0,
-      "news_blocked": 0,
+      "news_blocked": 1,
       "committee_blocked": 0
     }
   },
