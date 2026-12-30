@@ -2026,5 +2026,17 @@
     "status": "성공",
     "order_no": "0011926800",
     "timestamp": "2026-12-30 11:31:51"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "393210",
+    "name": "토마토시스템",
+    "qty": 67,
+    "price": 3360,
+    "reason": "AI S등급(90점) · 상승확률 90.4%",
+    "status": "성공",
+    "order_no": "0012999000",
+    "timestamp": "2026-12-30 12:11:36"
   }
 ]
