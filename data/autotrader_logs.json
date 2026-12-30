@@ -1990,5 +1990,17 @@
     "status": "성공",
     "order_no": "0002447700",
     "timestamp": "2026-12-30 09:03:24"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "355690",
+    "name": "에이텀",
+    "qty": 33,
+    "price": 6870,
+    "reason": "AI S등급(84점) · 상승확률 86.7%",
+    "status": "성공",
+    "order_no": "0006136100",
+    "timestamp": "2026-12-30 09:41:46"
   }
 ]
