@@ -57,5 +57,12 @@
     "partial_done": false,
     "sl_strikes": 0,
     "entry_date": "2026-12-30"
+  },
+  "059100": {
+    "peak_rt": 0.29,
+    "avg_price": 5503.0,
+    "partial_done": false,
+    "sl_strikes": 0,
+    "entry_date": "2026-12-30"
   }
 }
