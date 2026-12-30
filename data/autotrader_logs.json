@@ -2014,5 +2014,17 @@
     "status": "성공",
     "order_no": "0010520800",
     "timestamp": "2026-12-30 10:51:47"
+  },
+  {
+    "mode": "REAL_LIVE",
+    "action": "BUY",
+    "code": "288620",
+    "name": "에스프리즘",
+    "qty": 80,
+    "price": 2840,
+    "reason": "AI S등급(84점) · 상승확률 86.7%",
+    "status": "성공",
+    "order_no": "0011926800",
+    "timestamp": "2026-12-30 11:31:51"
   }
 ]
