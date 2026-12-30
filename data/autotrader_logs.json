@@ -1978,5 +1978,17 @@
     "status": "성공",
     "order_no": "0002381500",
     "timestamp": "2026-12-30 09:02:55"
+  },
+  {
+    "mode": "WS_LIVE_KR",
+    "action": "TRAILING_STOP",
+    "code": "338220",
+    "name": "뷰노",
+    "qty": 14,
+    "price": "9,670원",
+    "reason": "⚡ 0.1초 트레일링 스탑 (고점 +21.08% → +18.50%)",
+    "status": "성공",
+    "order_no": "0002447700",
+    "timestamp": "2026-12-30 09:03:24"
   }
 ]
